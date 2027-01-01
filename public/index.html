@@ -777,6 +777,8 @@
     bubbleUntil: 0,
     nearObj: null,
     nearPortal: null,
+    nearDoor: null,
+    interior: null,
     lastSync: 0,
     monorailX: -360
   };
@@ -1061,9 +1063,57 @@
     log.scrollTop = log.scrollHeight;
   }
 
+  function getInteriorType(sign) {
+    const s = String(sign || '').toUpperCase();
+    if (s.includes('BAR') || s.includes('LOUNGE') || s.includes('CLUB') || s.includes('PUB')) return 'bar';
+    if (s.includes('RAMEN') || s.includes('TEH') || s.includes('CAFE') || s.includes('KOPI') || s.includes('WARUNG')) return 'cafe';
+    if (s.includes('PENGINAPAN') || s.includes('HOTEL') || s.includes('RUMAH') || s.includes('PAGODA') || s.includes('VILLA')) return 'home';
+    return 'bar'; // default bar/toko cozy so every building feels alive
+  }
+
+  function enterBuilding(b) {
+    state.interior = {
+      building: b,
+      type: getInteriorType(b.sign),
+      returnX: Math.round(b.x + b.w / 2),
+      returnY: Math.round(b.y + b.h + 26)
+    };
+    state.x = 720;
+    state.y = 560;
+    state.dir = 'up';
+    addChatLine('SISTEM', 'Masuk ke ' + b.sign, '#fbbf24');
+    spawnBurst(state.x, state.y, b.neon || '#fbbf24', 16);
+  }
+
+  function exitBuilding() {
+    if (!state.interior) return;
+    const ret = state.interior;
+    state.interior = null;
+    state.x = ret.returnX;
+    state.y = ret.returnY;
+    state.dir = 'down';
+    addChatLine('SISTEM', 'Keluar dari ' + ret.building.sign, '#94a3b8');
+    spawnBurst(state.x, state.y, '#94a3b8', 12);
+  }
+
   function triggerInteract() {
     const dlg = document.getElementById('dialogOverlay');
     if (dlg.style.display === 'flex') { dlg.style.display = 'none'; return; }
+    if (state.interior) {
+      if (Math.hypot(state.x - 720, state.y - 595) < 75) { exitBuilding(); return; }
+      if (Math.hypot(state.x - 720, state.y - 340) < 95) {
+        const b = state.interior.building;
+        document.getElementById('dialogTitle').textContent = b.sign;
+        document.getElementById('dialogBody').textContent = state.interior.type === 'bar'
+          ? 'Selamat datang di ' + b.sign + '! Minuman hangat, kopi neon & musik santai siap menemani malammu.'
+          : state.interior.type === 'cafe'
+            ? 'Selamat datang di ' + b.sign + '! Ramen panas & teh melati segar baru saja diangkat dari kompor.'
+            : 'Selamat beristirahat di ' + b.sign + '. Hangatnya perapian membuat suasana makin tenang.';
+        dlg.style.display = 'flex';
+      }
+      return;
+    }
+    if (state.nearDoor) { enterBuilding(state.nearDoor); return; }
     if (state.nearPortal) { window.switchDistrict(state.nearPortal.target); return; }
     if (state.nearObj) {
       spawnBurst(state.nearObj.x, state.nearObj.y, '#fbbf24', 12);
@@ -1185,12 +1235,34 @@
     document.getElementById('coordsLabel').textContent = `${Math.round(state.x)},${Math.round(state.y)}`;
 
     const d = DISTRICTS[state.district];
-    state.nearObj = null; state.nearPortal = null;
+    const hint = document.getElementById('interactHint');
+    if (state.interior) {
+      state.x = Math.max(460, Math.min(980, state.x));
+      state.y = Math.max(330, Math.min(605, state.y));
+      state.nearObj = null; state.nearPortal = null; state.nearDoor = null;
+      if (Math.hypot(state.x - 720, state.y - 595) < 75) {
+        hint.textContent = '[E] Keluar dari ' + state.interior.building.sign;
+        hint.style.display = 'block';
+      } else if (Math.hypot(state.x - 720, state.y - 340) < 95) {
+        hint.textContent = '[E] Bicara dengan Penjaga ' + state.interior.building.sign;
+        hint.style.display = 'block';
+      } else {
+        hint.style.display = 'none';
+      }
+      return;
+    }
+
+    state.nearObj = null; state.nearPortal = null; state.nearDoor = null;
     for (const o of d.objects) if (Math.hypot(state.x - o.x, state.y - o.y) < 58) { state.nearObj = o; break; }
     for (const p of d.portals) if (Math.hypot(state.x - p.x, state.y - p.y) < 58) { state.nearPortal = p; break; }
+    for (const b of d.buildings) {
+      const dx = b.x + b.w / 2;
+      const dy = b.y + b.h + 14;
+      if (Math.hypot(state.x - dx, state.y - dy) < 52) { state.nearDoor = b; break; }
+    }
 
-    const hint = document.getElementById('interactHint');
-    if (state.nearPortal) { hint.textContent = '[E] Portal ke ' + state.nearPortal.label; hint.style.display = 'block'; }
+    if (state.nearDoor) { hint.textContent = '[E] Masuk ke ' + state.nearDoor.sign; hint.style.display = 'block'; }
+    else if (state.nearPortal) { hint.textContent = '[E] Portal ke ' + state.nearPortal.label; hint.style.display = 'block'; }
     else if (state.nearObj) { hint.textContent = '[E] Cek ' + state.nearObj.title; hint.style.display = 'block'; }
     else { hint.style.display = 'none'; }
   }
@@ -1715,11 +1787,182 @@
     }
   }
 
+  function renderInterior(w, h, time) {
+    const info = state.interior;
+    const b = info.building;
+    const type = info.type;
+
+    // Dark cozy ambient backdrop
+    ctx.fillStyle = '#07080f';
+    ctx.fillRect(0, 0, w, h);
+
+    const camX = Math.round(720 - w / 2);
+    const camY = Math.round(455 - h / 2);
+    ctx.save();
+    ctx.translate(-camX, -camY);
+
+    // Room bounds
+    const rx = 420, ry = 185, rw = 600, rh = 445;
+
+    // Floor planks / tiles
+    for (let fy = ry + 110; fy < ry + rh; fy += 24) {
+      for (let fx = rx; fx < rx + rw; fx += 48) {
+        const alt = ((fx / 48 + fy / 24) % 2 === 0);
+        ctx.fillStyle = type === 'bar'
+          ? (alt ? '#2b1b18' : '#241614')
+          : type === 'cafe'
+            ? (alt ? '#4a3121' : '#3e281b')
+            : (alt ? '#3d2b20' : '#322219');
+        ctx.fillRect(fx, fy, 48, 24);
+        ctx.fillStyle = 'rgba(0,0,0,0.16)';
+        ctx.fillRect(fx, fy, 48, 1);
+      }
+    }
+
+    // Back wall
+    const wallGrad = ctx.createLinearGradient(0, ry, 0, ry + 115);
+    if (type === 'bar') {
+      wallGrad.addColorStop(0, '#140c1c');
+      wallGrad.addColorStop(1, '#2a1829');
+    } else if (type === 'cafe') {
+      wallGrad.addColorStop(0, '#2a1a14');
+      wallGrad.addColorStop(1, '#4a2e20');
+    } else {
+      wallGrad.addColorStop(0, '#1f1824');
+      wallGrad.addColorStop(1, '#3b2c2a');
+    }
+    ctx.fillStyle = wallGrad;
+    ctx.fillRect(rx, ry, rw, 115);
+
+    // Wooden baseboard & crisp room frame
+    ctx.fillStyle = '#181012';
+    ctx.fillRect(rx, ry + 108, rw, 8);
+    ctx.strokeStyle = b.neon || '#fbbf24';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(rx, ry, rw, rh);
+
+    // Title neon/wood sign on back wall
+    ctx.fillStyle = '#120d16';
+    ctx.fillRect(610, ry + 14, 220, 32);
+    ctx.strokeStyle = b.neon || '#ffaa44';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(610, ry + 14, 220, 32);
+    drawGlow(720, ry + 30, 90, b.neon || '#ffaa44', 0.28);
+    ctx.font = 'bold 14px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillText(b.sign, 720, ry + 35);
+
+    // Shelves / Fireplace / Decor by interior type
+    if (type === 'bar') {
+      // Glowing bottle shelves
+      ctx.fillStyle = '#1e1218';
+      ctx.fillRect(500, ry + 56, 440, 44);
+      const bottleColors = ['#00f5d4', '#ff2a85', '#fbbf24', '#38bdf8', '#a855f7', '#4ade80'];
+      for (let i = 0; i < 16; i++) {
+        const bx = 514 + i * 26;
+        const bc = bottleColors[i % bottleColors.length];
+        ctx.fillStyle = bc;
+        ctx.fillRect(bx, ry + 64, 7, 16);
+        ctx.fillStyle = '#e2e8f0';
+        ctx.fillRect(bx + 2, ry + 60, 3, 4);
+      }
+      // Pendant warm spotlights
+      [560, 720, 880].forEach(lx => {
+        drawGlow(lx, ry + 145, 95, '#ffaa44', 0.22);
+      });
+    } else if (type === 'cafe') {
+      // Hanging noren curtains & warm lanterns
+      const norenColors = ['#9f1239', '#b45309', '#9f1239', '#b45309', '#9f1239'];
+      norenColors.forEach((nc, i) => {
+        ctx.fillStyle = nc;
+        ctx.fillRect(520 + i * 82, ry + 52, 68, 34);
+      });
+      [560, 720, 880].forEach(lx => {
+        drawGlow(lx, ry + 140, 92, '#ffb347', 0.25);
+      });
+    } else {
+      // Cozy fireplace with animated flickering fire
+      ctx.fillStyle = '#292226';
+      ctx.fillRect(665, ry + 52, 110, 62);
+      ctx.fillStyle = '#120d10';
+      ctx.fillRect(685, ry + 68, 70, 44);
+      const flick = Math.sin(time * 9) * 4;
+      drawGlow(720, ry + 95, 130, '#ff8c24', 0.34);
+      ctx.fillStyle = '#ea580c';
+      ctx.fillRect(700, ry + 86 + flick * 0.2, 40, 26);
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(708, ry + 94 - flick * 0.2, 24, 18);
+      // Woven rug
+      ctx.fillStyle = '#7f1d1d';
+      ctx.fillRect(600, 425, 240, 110);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(610, 435, 220, 90);
+    }
+
+    // Bartender / Shopkeeper NPC behind counter
+    drawAvatar(720, ry + 120, type === 'bar' ? 'Bartender' : type === 'cafe' ? 'Koki' : 'Penjaga', 'amber', 'down', 0, '', 0, time);
+
+    // Main mahogany counter
+    ctx.fillStyle = '#1c100d';
+    ctx.fillRect(540, ry + 128, 360, 32);
+    ctx.fillStyle = type === 'bar' ? '#5c2d21' : '#6b4226';
+    ctx.fillRect(540, ry + 120, 360, 14);
+    ctx.fillStyle = 'rgba(255,215,140,0.22)';
+    ctx.fillRect(540, ry + 120, 360, 2);
+
+    // Bar stools / chairs in front of counter
+    for (let sx = 580; sx <= 860; sx += 70) {
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      ctx.beginPath(); ctx.ellipse(sx, ry + 182, 12, 5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#3f2616';
+      ctx.fillRect(sx - 2, ry + 168, 4, 14);
+      ctx.fillStyle = type === 'bar' ? '#9f1239' : '#b45309';
+      ctx.fillRect(sx - 10, ry + 162, 20, 8);
+    }
+
+    // Side cozy tables
+    [[485, 455], [955, 455]].forEach(([tx, ty]) => {
+      ctx.fillStyle = 'rgba(0,0,0,0.42)';
+      ctx.fillRect(tx - 32, ty + 20, 64, 10);
+      ctx.fillStyle = '#4a2e1f';
+      ctx.fillRect(tx - 30, ty - 6, 60, 28);
+      ctx.fillStyle = 'rgba(255, 196, 120, 0.2)';
+      ctx.fillRect(tx - 28, ty - 4, 56, 3);
+      drawGlow(tx, ty + 4, 48, '#ffaa44', 0.18);
+      // Warm candle on table
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(tx - 2, ty + 2, 4, 6);
+    });
+
+    // Exit welcome mat at bottom center
+    ctx.fillStyle = '#7f1d1d';
+    ctx.fillRect(675, 594, 90, 24);
+    ctx.strokeStyle = '#fbbf24';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(675, 594, 90, 24);
+    ctx.font = 'bold 10px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fef3c7';
+    ctx.fillText('KELUAR [E]', 720, 610);
+
+    // Draw player avatar inside
+    drawAvatar(state.x, state.y, state.name, state.colorId, state.dir, state.frame, state.bubble, state.bubbleUntil, time);
+
+    ctx.restore();
+  }
+
   function render() {
     ctx.imageSmoothingEnabled = false;
     const d = DISTRICTS[state.district];
     const w = canvas.width, h = canvas.height;
     const time = Date.now() / 1000;
+
+    if (state.interior) {
+      renderInterior(w, h, time);
+      return;
+    }
 
     // Kamera sinematik lembut di layar login
     const tx = state.started ? state.x : (720 + Math.sin(time * 0.35) * 110);
