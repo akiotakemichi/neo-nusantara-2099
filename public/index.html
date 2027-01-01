@@ -341,12 +341,14 @@
     border: 2px solid #fbbf24;
     border-radius: 8px;
     color: #fde68a;
-    font-size: 11px;
+    font-size: 13px;
     font-weight: bold;
-    padding: 6px 13px;
+    padding: 10px 18px;
     display: none;
     white-space: nowrap;
-    box-shadow: 0 0 16px rgba(251, 191, 36, 0.35);
+    pointer-events: auto;
+    cursor: pointer;
+    box-shadow: 0 0 18px rgba(251, 191, 36, 0.45);
   }
 
   /* Live Chat Box */
@@ -1121,6 +1123,12 @@
       document.getElementById('dialogBody').textContent = state.nearObj.text;
       dlg.style.display = 'flex';
     }
+  }
+
+  const interactHintBtn = document.getElementById('interactHint');
+  if (interactHintBtn) {
+    interactHintBtn.addEventListener('click', (e) => { e.preventDefault(); triggerInteract(); });
+    interactHintBtn.addEventListener('touchstart', (e) => { e.preventDefault(); triggerInteract(); }, { passive: false });
   }
 
   window.addEventListener('keydown', (e) => {
