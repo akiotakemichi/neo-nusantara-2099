@@ -348,6 +348,7 @@
     white-space: nowrap;
     pointer-events: auto;
     cursor: pointer;
+    z-index: 60;
     box-shadow: 0 0 18px rgba(251, 191, 36, 0.45);
   }
 
@@ -1078,11 +1079,12 @@
       building: b,
       type: getInteriorType(b.sign),
       returnX: Math.round(b.x + b.w / 2),
-      returnY: Math.round(b.y + b.h + 26)
+      returnY: Math.round(b.y + b.h + 34)
     };
     state.x = 720;
-    state.y = 560;
+    state.y = 545;
     state.dir = 'up';
+    state.doorCooldown = Date.now() + 900;
     addChatLine('SISTEM', 'Masuk ke ' + b.sign, '#fbbf24');
     spawnBurst(state.x, state.y, b.neon || '#fbbf24', 16);
   }
@@ -1094,6 +1096,7 @@
     state.x = ret.returnX;
     state.y = ret.returnY;
     state.dir = 'down';
+    state.doorCooldown = Date.now() + 900;
     addChatLine('SISTEM', 'Keluar dari ' + ret.building.sign, '#94a3b8');
     spawnBurst(state.x, state.y, '#94a3b8', 12);
   }
@@ -1153,6 +1156,9 @@
   // 4. LOGIKA UPDATE
   // ============================================================
   function collides(nx, ny) {
+    if (state.interior) {
+      return (nx < 460 || nx > 980 || ny < 330 || ny > 605);
+    }
     if (nx < 26 || nx > WORLD_W - 26 || ny < 26 || ny > WORLD_H - 26) return true;
     const d = DISTRICTS[state.district];
     for (const b of d.buildings) {
@@ -1249,10 +1255,14 @@
       state.y = Math.max(330, Math.min(605, state.y));
       state.nearObj = null; state.nearPortal = null; state.nearDoor = null;
       if (Math.hypot(state.x - 720, state.y - 595) < 75) {
-        hint.textContent = '[E] Keluar dari ' + state.interior.building.sign;
+        if (state.dir === 'down' && Date.now() > (state.doorCooldown || 0) && Math.abs(state.x - 720) < 42 && state.y >= 596) {
+          exitBuilding();
+          return;
+        }
+        hint.textContent = 'TAP / [E] Keluar dari ' + state.interior.building.sign;
         hint.style.display = 'block';
       } else if (Math.hypot(state.x - 720, state.y - 340) < 95) {
-        hint.textContent = '[E] Bicara dengan Penjaga ' + state.interior.building.sign;
+        hint.textContent = 'TAP / [E] Bicara dengan Penjaga ' + state.interior.building.sign;
         hint.style.display = 'block';
       } else {
         hint.style.display = 'none';
@@ -1266,12 +1276,19 @@
     for (const b of d.buildings) {
       const dx = b.x + b.w / 2;
       const dy = b.y + b.h + 16;
-      if (Math.hypot(state.x - dx, state.y - dy) < 78) { state.nearDoor = b; break; }
+      if (Math.hypot(state.x - dx, state.y - dy) < 78) {
+        state.nearDoor = b;
+        if (state.dir === 'up' && Date.now() > (state.doorCooldown || 0) && Math.abs(state.x - dx) < 32 && state.y <= b.y + b.h + 24 && state.y >= b.y + b.h + 2) {
+          enterBuilding(b);
+          return;
+        }
+        break;
+      }
     }
 
-    if (state.nearDoor) { hint.textContent = '[E] Masuk ke ' + state.nearDoor.sign; hint.style.display = 'block'; }
-    else if (state.nearPortal) { hint.textContent = '[E] Portal ke ' + state.nearPortal.label; hint.style.display = 'block'; }
-    else if (state.nearObj) { hint.textContent = '[E] Cek ' + state.nearObj.title; hint.style.display = 'block'; }
+    if (state.nearDoor) { hint.textContent = 'TAP / [E] Masuk ke ' + state.nearDoor.sign; hint.style.display = 'block'; }
+    else if (state.nearPortal) { hint.textContent = 'TAP / [E] Portal ke ' + state.nearPortal.label; hint.style.display = 'block'; }
+    else if (state.nearObj) { hint.textContent = 'TAP / [E] Cek ' + state.nearObj.title; hint.style.display = 'block'; }
     else { hint.style.display = 'none'; }
   }
 
