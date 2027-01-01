@@ -707,23 +707,23 @@
     old_lantern: {
       id: 'old_lantern',
       name: 'OLD LANTERN TOWN',
-      sub: 'Lampion Hangat & Kolam Koi',
-      skyTop: '#170d12',
-      skyBottom: '#33181e',
-      groundBase: '#1f1417',
-      groundTile: '#291b1f',
-      road: '#3b262c',
-      sidewalk: '#52363c',
+      sub: 'Desa HD-2D Senja & Lentera Hangat',
+      skyTop: '#0b1026',
+      skyBottom: '#1c2541',
+      groundBase: '#121f1c',
+      groundTile: '#182a24',
+      road: '#2b2428',
+      sidewalk: '#3c3438',
       roadLine: '#fbbf24',
-      accent: '#fbbf24',
+      accent: '#ffaa44',
       spawn: { x: 720, y: 540 },
       buildings: [
-        { x: 70, y: 65, w: 260, h: 170, color: '#3d1c22', roof: '#702733', neon: '#fbbf24', sign: 'KEDAI RAMEN', awning: '#b91c1c', holo: '麺' },
-        { x: 410, y: 55, w: 250, h: 155, color: '#331b29', roof: '#592944', neon: '#fb7185', sign: 'RUMAH TEH', awning: '#9f1239', holo: '茶' },
-        { x: 780, y: 55, w: 250, h: 155, color: '#3b2217', roof: '#663a24', neon: '#fbbf24', sign: 'PASAR LENTERA', awning: '#b45309', holo: '灯' },
-        { x: 1100, y: 65, w: 260, h: 170, color: '#2e1e2b', roof: '#522f4b', neon: '#f97316', sign: 'PAGODA SENI', awning: '#c2410c', holo: '禅' },
-        { x: 80, y: 685, w: 270, h: 205, color: '#381f22', roof: '#612d34', neon: '#fbbf24', sign: 'PENGINAPAN', awning: '#b91c1c', holo: '宿' },
-        { x: 1090, y: 685, w: 270, h: 205, color: '#301d27', roof: '#542c41', neon: '#fb7185', sign: 'TOKO KLASIK', awning: '#9d174d', holo: '店' }
+        { x: 70, y: 65, w: 260, h: 170, color: '#d6bfa2', roof: '#1d1924', neon: '#ff9d2e', sign: 'KEDAI RAMEN', awning: '#6b3e26', holo: '麺' },
+        { x: 410, y: 55, w: 250, h: 155, color: '#cbb192', roof: '#191b2a', neon: '#ffb347', sign: 'RUMAH TEH', awning: '#5c3422', holo: '茶' },
+        { x: 780, y: 55, w: 250, h: 155, color: '#d9c2a6', roof: '#211926', neon: '#ff9d2e', sign: 'PASAR LENTERA', awning: '#6b3e26', holo: '灯' },
+        { x: 1100, y: 65, w: 260, h: 170, color: '#c4ab8f', roof: '#191926', neon: '#ffaa44', sign: 'PAGODA SENI', awning: '#593322', holo: '禅' },
+        { x: 80, y: 685, w: 270, h: 205, color: '#d1b99a', roof: '#1c1824', neon: '#ff9d2e', sign: 'PENGINAPAN', awning: '#633a24', holo: '宿' },
+        { x: 1090, y: 685, w: 270, h: 205, color: '#c8ae90', roof: '#1d1b29', neon: '#ffb347', sign: 'TOKO KLASIK', awning: '#593322', holo: '店' }
       ],
       lamps: [
         { x: 350, y: 390 }, { x: 540, y: 390 }, { x: 900, y: 390 }, { x: 1090, y: 390 },
@@ -1210,6 +1210,130 @@
   }
 
   function drawBuilding(b, time) {
+    if (state.district === 'old_lantern') {
+      const x = b.x, y = b.y, w = b.w, h = b.h;
+      const roofH = Math.round(h * 0.38);
+      const wallY = y + roofH;
+      const wallH = h - roofH;
+
+      // Ground drop shadow + warm lantern light spill on grass
+      ctx.fillStyle = 'rgba(4, 6, 16, 0.62)';
+      ctx.fillRect(x + 8, y + h - 4, w + 4, 22);
+      drawGlow(x + w * 0.5, y + h + 8, Math.max(w * 0.62, 120), '#ff9d2e', 0.24);
+
+      // Plaster wall shaded by twilight blue
+      const wallGrad = ctx.createLinearGradient(0, wallY, 0, y + h);
+      wallGrad.addColorStop(0, '#4f4350');
+      wallGrad.addColorStop(0.55, '#6e564a');
+      wallGrad.addColorStop(1, '#4a362e');
+      ctx.fillStyle = wallGrad;
+      ctx.fillRect(x + 6, wallY, w - 12, wallH);
+
+      // Cobblestone foundation
+      ctx.fillStyle = '#2d2830';
+      ctx.fillRect(x + 4, y + h - 22, w - 8, 22);
+      for (let cx = x + 6; cx < x + w - 14; cx += 18) {
+        ctx.fillStyle = ((cx / 18) % 2 === 0) ? '#3c343c' : '#262128';
+        ctx.fillRect(cx, y + h - 20, 15, 8);
+        ctx.fillRect(cx + 4, y + h - 10, 14, 8);
+      }
+
+      // Half-timber dark wooden beams
+      ctx.fillStyle = '#231718';
+      ctx.fillRect(x + 4, wallY, 8, wallH);
+      ctx.fillRect(x + w - 12, wallY, 8, wallH);
+      ctx.fillRect(x + 4, wallY, w - 8, 6);
+      ctx.fillRect(x + 4, y + h - 25, w - 8, 5);
+      for (let tx = x + 64; tx < x + w - 36; tx += 64) {
+        ctx.fillRect(tx, wallY, 6, wallH - 22);
+      }
+
+      // Glowing amber mullioned windows with flower boxes
+      const winPositions = [x + 24, x + w - 68];
+      if (w >= 240) winPositions.splice(1, 0, Math.round(x + w / 2 - 22));
+      winPositions.forEach((wx, idx) => {
+        const wy = wallY + Math.round(wallH * 0.22);
+        const ww = 42, wh = 34;
+        const flicker = 0.88 + Math.sin(time * 3.1 + x + idx * 2) * 0.08;
+        // Soft bloom behind window
+        drawGlow(wx + ww / 2, wy + wh / 2, 74, '#ff8c24', 0.34 * flicker);
+        // Frame
+        ctx.fillStyle = '#1b1114';
+        ctx.fillRect(wx - 3, wy - 3, ww + 6, wh + 6);
+        // Warm glowing glass
+        const wg = ctx.createLinearGradient(0, wy, 0, wy + wh);
+        wg.addColorStop(0, '#fff2b2');
+        wg.addColorStop(0.5, '#ffb347');
+        wg.addColorStop(1, '#ea580c');
+        ctx.fillStyle = wg;
+        ctx.fillRect(wx, wy, ww, wh);
+        // Mullions (grid bars)
+        ctx.fillStyle = '#2d1a16';
+        ctx.fillRect(wx + ww / 2 - 1, wy, 3, wh);
+        ctx.fillRect(wx, wy + wh / 2 - 1, ww, 3);
+        // Flower box below window
+        ctx.fillStyle = '#3b241d';
+        ctx.fillRect(wx - 4, wy + wh + 2, ww + 8, 7);
+        ctx.fillStyle = '#1f4d32';
+        ctx.fillRect(wx - 2, wy + wh - 1, ww + 4, 4);
+        ctx.fillStyle = idx % 2 === 0 ? '#fb7185' : '#fde047';
+        ctx.fillRect(wx + 4, wy + wh - 2, 4, 3);
+        ctx.fillRect(wx + 18, wy + wh - 3, 4, 3);
+        ctx.fillRect(wx + 31, wy + wh - 2, 4, 3);
+      });
+
+      // Glowing arched wooden doorway at center-bottom
+      const dx = Math.round(x + w / 2 - 18);
+      const dy = y + h - 42;
+      drawGlow(dx + 18, dy + 22, 58, '#ff9d2e', 0.32);
+      ctx.fillStyle = '#1c1112';
+      ctx.fillRect(dx - 3, dy - 3, 42, 45);
+      const dg = ctx.createLinearGradient(0, dy, 0, dy + 42);
+      dg.addColorStop(0, '#fde68a');
+      dg.addColorStop(0.45, '#f59e0b');
+      dg.addColorStop(1, '#7c2d12');
+      ctx.fillStyle = dg;
+      ctx.fillRect(dx, dy, 36, 42);
+      ctx.fillStyle = '#291714';
+      ctx.fillRect(dx + 17, dy, 2, 42);
+
+      // Sloped dark shingled roof with overhanging eaves
+      ctx.fillStyle = '#14111c';
+      ctx.beginPath();
+      ctx.moveTo(x - 10, wallY + 6);
+      ctx.lineTo(x + 14, y - 4);
+      ctx.lineTo(x + w - 14, y - 4);
+      ctx.lineTo(x + w + 10, wallY + 6);
+      ctx.closePath();
+      ctx.fill();
+
+      // Subtle moonlit roof shingle highlight lines
+      ctx.strokeStyle = 'rgba(148, 163, 224, 0.16)';
+      ctx.lineWidth = 1;
+      for (let ry = y + 6; ry < wallY; ry += 10) {
+        const inset = Math.round(((wallY - ry) / roofH) * 18);
+        ctx.beginPath();
+        ctx.moveTo(x - 4 + inset, ry);
+        ctx.lineTo(x + w + 4 - inset, ry);
+        ctx.stroke();
+      }
+      // Roof ridge beam
+      ctx.fillStyle = '#2a2438';
+      ctx.fillRect(x + 12, y - 6, w - 24, 5);
+
+      // Warm hanging signboard
+      ctx.font = 'bold 10px "Courier New", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#1c1214';
+      ctx.fillRect(x + w / 2 - 48, y + 10, 96, 16);
+      ctx.strokeStyle = 'rgba(255, 179, 71, 0.65)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x + w / 2 - 48, y + 10, 96, 16);
+      ctx.fillStyle = '#ffd996';
+      ctx.fillText(b.sign, x + w / 2, y + 21);
+      return;
+    }
+
     // Bayangan tanah
     ctx.fillStyle = 'rgba(0,0,0,0.42)';
     ctx.fillRect(b.x + 8, b.y + b.h - 4, b.w, 16);
@@ -1445,25 +1569,68 @@
       ctx.fillRect(920, 498, 92, 22);
     }
 
-    // Kolam koi & jembatan kayu di Old Lantern Town
+    // Kolam reflektif, dinding batu & jembatan batu melengkung HD-2D di Old Lantern Town
     if (state.district === 'old_lantern') {
-      ctx.fillStyle = '#0c2c40';
-      ctx.fillRect(600, 395, 240, 160);
-      // Riak air
-      ctx.strokeStyle = 'rgba(125, 211, 252, 0.3)';
-      ctx.beginPath(); ctx.arc(650, 420, 8 + Math.sin(time * 2) * 4, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath(); ctx.arc(790, 520, 10 + Math.cos(time * 2) * 4, 0, Math.PI * 2); ctx.stroke();
-      // Jembatan kayu
-      ctx.fillStyle = '#6b4226';
-      ctx.fillRect(610, 430, 220, 90);
-      ctx.fillStyle = '#8b5a2b';
-      for (let bx = 618; bx < 824; bx += 18) ctx.fillRect(bx, 432, 3, 86);
-      // Gerbang / Lampion gantung
-      for (let lx = 180; lx < WORLD_W - 120; lx += 160) {
-        const sw = Math.sin(time * 2.2 + lx) * 2.5;
-        ctx.fillStyle = (lx % 320 === 0) ? '#ef4444' : '#fbbf24';
-        ctx.fillRect(Math.round(lx + sw), 372, 18, 22);
-        drawGlow(lx + 9 + sw, 383, 38, (lx % 320 === 0) ? '#ef4444' : '#fbbf24', 0.25);
+      // Dinding penahan batu (cobblestone retaining wall) di tepi jalan atas
+      ctx.fillStyle = '#25202b';
+      ctx.fillRect(0, 344, WORLD_W, 24);
+      for (let rx = 0; rx < WORLD_W; rx += 22) {
+        ctx.fillStyle = ((rx / 22) % 2 === 0) ? '#3a3240' : '#2d2633';
+        ctx.fillRect(rx + 1, 346, 19, 9);
+        ctx.fillRect(rx + 6, 357, 19, 9);
+      }
+
+      // Kolam air gelap reflektif
+      const pondGrad = ctx.createLinearGradient(0, 395, 0, 555);
+      pondGrad.addColorStop(0, '#07101f');
+      pondGrad.addColorStop(0.5, '#0b1d33');
+      pondGrad.addColorStop(1, '#060c18');
+      ctx.fillStyle = pondGrad;
+      ctx.fillRect(590, 395, 260, 160);
+
+      // Pantulan hangat lentera di permukaan air
+      const wFlicker = 0.78 + Math.sin(time * 2.8) * 0.14;
+      drawGlow(630, 460, 68, '#ff9d2e', 0.22 * wFlicker);
+      drawGlow(810, 490, 68, '#ffb347', 0.2 * wFlicker);
+      // Riak air halus
+      ctx.strokeStyle = 'rgba(147, 197, 253, 0.22)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(645, 422, 7 + Math.sin(time * 2.2) * 4, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(795, 526, 9 + Math.cos(time * 1.9) * 4, 0, Math.PI * 2); ctx.stroke();
+
+      // Jembatan batu melengkung (arched stone bridge)
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.5)';
+      ctx.fillRect(606, 444, 228, 76);
+      ctx.fillStyle = '#3b333d';
+      ctx.beginPath();
+      ctx.moveTo(604, 514);
+      ctx.lineTo(604, 442);
+      ctx.quadraticCurveTo(720, 412, 836, 442);
+      ctx.lineTo(836, 514);
+      ctx.quadraticCurveTo(720, 492, 604, 514);
+      ctx.closePath();
+      ctx.fill();
+      // Tekstur blok batu jembatan
+      for (let bx = 612; bx < 824; bx += 20) {
+        const archOff = Math.round(Math.sin(((bx - 604) / 232) * Math.PI) * 16);
+        ctx.fillStyle = ((bx / 20) % 2 === 0) ? '#4f4552' : '#403742';
+        ctx.fillRect(bx, 442 - archOff, 17, 68);
+        ctx.fillStyle = 'rgba(255, 196, 120, 0.14)';
+        ctx.fillRect(bx, 442 - archOff, 17, 3);
+      }
+
+      // Lentera gantung hangat dengan bloom berlapis
+      for (let lx = 180; lx < WORLD_W - 120; lx += 180) {
+        const sw = Math.sin(time * 2.0 + lx) * 2.2;
+        const glowPulse = 0.85 + Math.sin(time * 3.4 + lx) * 0.12;
+        drawGlow(lx + 7 + sw, 378, 86, '#ff9d2e', 0.28 * glowPulse);
+        drawGlow(lx + 7 + sw, 378, 34, '#fde68a', 0.42 * glowPulse);
+        ctx.fillStyle = '#1b141a';
+        ctx.fillRect(Math.round(lx + sw + 5), 354, 4, 16);
+        ctx.fillStyle = '#ffb347';
+        ctx.fillRect(Math.round(lx + sw), 370, 14, 18);
+        ctx.fillStyle = '#fff5cc';
+        ctx.fillRect(Math.round(lx + sw + 3), 374, 8, 10);
       }
     } else {
       // Air mancur hologram pusat
@@ -1480,11 +1647,23 @@
 
     // Lampu jalan dengan sorotan cahaya ke aspal
     d.lamps.forEach(l => {
-      drawGlow(l.x, l.y + 8, 52, d.accent, 0.16);
-      ctx.fillStyle = '#334155';
-      ctx.fillRect(l.x - 2, l.y - 28, 4, 34);
-      ctx.fillStyle = d.accent;
-      ctx.fillRect(l.x - 5, l.y - 30, 10, 5);
+      if (state.district === 'old_lantern') {
+        const pulse = 0.88 + Math.sin(time * 3 + l.x) * 0.1;
+        drawGlow(l.x, l.y + 6, 98, '#ff9d2e', 0.24 * pulse);
+        drawGlow(l.x, l.y - 26, 48, '#ffd275', 0.42 * pulse);
+        ctx.fillStyle = '#1a1620';
+        ctx.fillRect(l.x - 2, l.y - 30, 5, 36);
+        ctx.fillStyle = '#ff9d2e';
+        ctx.fillRect(l.x - 5, l.y - 34, 11, 10);
+        ctx.fillStyle = '#fff3c4';
+        ctx.fillRect(l.x - 3, l.y - 32, 7, 6);
+      } else {
+        drawGlow(l.x, l.y + 8, 52, d.accent, 0.16);
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(l.x - 2, l.y - 28, 4, 34);
+        ctx.fillStyle = d.accent;
+        ctx.fillRect(l.x - 5, l.y - 30, 10, 5);
+      }
     });
 
     // Portal Pindah Kota
@@ -1570,15 +1749,30 @@
       ctx.fillRect(Math.round(dr.x - 4), Math.round(dy - 2), 8, 3);
     });
 
-    // Kelopak sakura / bara lampion melayang di Old Lantern Town
+    // Kunang-kunang emas melayang dengan halo lembut di Old Lantern Town (gaya HD-2D)
     if (state.district === 'old_lantern') {
       petals.forEach(p => {
-        ctx.fillStyle = Math.sin(p.phase) > 0 ? '#fecdd3' : '#fbbf24';
-        ctx.fillRect(Math.round(p.x), Math.round(p.y), 3, 3);
+        const pulse = 0.45 + 0.55 * (Math.sin(p.phase * 2.2) * 0.5 + 0.5);
+        drawGlow(p.x, p.y, 16, '#fde047', 0.32 * pulse);
+        ctx.fillStyle = '#fef9c3';
+        ctx.fillRect(Math.round(p.x), Math.round(p.y), 2, 2);
       });
     }
 
     ctx.restore();
+
+    // Atmosfer kabut senja & vignette sinematik HD-2D untuk Old Lantern Town
+    if (state.district === 'old_lantern') {
+      const vig = ctx.createRadialGradient(
+        canvas.width * 0.5, canvas.height * 0.5, Math.min(canvas.width, canvas.height) * 0.28,
+        canvas.width * 0.5, canvas.height * 0.5, Math.max(canvas.width, canvas.height) * 0.72
+      );
+      vig.addColorStop(0, 'rgba(20, 26, 52, 0.0)');
+      vig.addColorStop(0.68, 'rgba(10, 14, 34, 0.22)');
+      vig.addColorStop(1, 'rgba(4, 6, 18, 0.62)');
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
 
     // Hujan neon layar penuh + cipratan di Neo-Jakarta
     if (state.district === 'neo_jakarta') {
