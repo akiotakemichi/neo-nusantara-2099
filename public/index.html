@@ -1737,33 +1737,64 @@
     ctx.save();
     ctx.translate(-Math.round(camX), -Math.round(camY));
 
-    // Lantai bertekstur
+    // Lantai bertekstur HD (variasi ubin, lumut, rumput & cahaya alami)
     ctx.fillStyle = d.groundBase;
     ctx.fillRect(0, 0, WORLD_W, WORLD_H);
-    ctx.fillStyle = d.groundTile;
     for (let gx = 0; gx < WORLD_W; gx += 40) {
       for (let gy = 0; gy < WORLD_H; gy += 40) {
-        if ((gx / 40 + gy / 40) % 2 === 0) ctx.fillRect(gx, gy, 40, 40);
+        const hash = ((gx * 37 + gy * 17) ^ (gx * gy)) & 255;
+        if ((gx / 40 + gy / 40) % 2 === 0) {
+          ctx.fillStyle = d.groundTile;
+          ctx.fillRect(gx, gy, 40, 40);
+        }
+        // Subtle pixel grain & surface wear
+        if (hash < 90) {
+          ctx.fillStyle = state.district === 'old_lantern'
+            ? 'rgba(34, 84, 61, 0.22)'
+            : state.district === 'skyport_avalon'
+              ? 'rgba(186, 230, 253, 0.08)'
+              : 'rgba(15, 23, 42, 0.28)';
+          ctx.fillRect(gx + (hash % 18), gy + ((hash * 3) % 18), 18, 14);
+        }
+        // Grass tufts & wildflowers in Old Lantern Town
+        if (state.district === 'old_lantern' && (gy < 340 || gy > 575) && (gx < 605 || gx > 835) && hash % 5 === 0) {
+          const sway = Math.sin(time * 2.1 + gx * 0.05) * 1.4;
+          ctx.fillStyle = '#1b4332';
+          ctx.fillRect(gx + 10, gy + 16, 2, 7);
+          ctx.fillRect(gx + 13 + sway, gy + 14, 2, 9);
+          ctx.fillRect(gx + 16, gy + 17, 2, 6);
+          if (hash % 15 === 0) {
+            ctx.fillStyle = (hash % 30 === 0) ? '#fde68a' : '#fda4af';
+            ctx.fillRect(gx + 12 + sway, gy + 13, 3, 3);
+          }
+        }
+        // Subtle glass panel grid lines in Skyport Avalon
+        if (state.district === 'skyport_avalon') {
+          ctx.fillStyle = 'rgba(125, 211, 252, 0.08)';
+          ctx.fillRect(gx, gy, 40, 1);
+          ctx.fillRect(gx, gy, 1, 40);
+        }
       }
     }
 
-    // Bintang di tepi atas langit Skyport/Jakarta
+    // Bintang berkedip di langit atas
     stars.forEach(st => {
       const a = 0.25 + Math.sin(time * 2 + st.phase) * 0.25;
       ctx.fillStyle = `rgba(255,255,255,${a})`;
-      ctx.fillRect(st.x, st.y, 2, 2);
+      ctx.fillRect(st.x, st.y, st.phase > 3 ? 3 : 2, st.phase > 3 ? 3 : 2);
     });
 
-    // Awan bergerak di Skyport Avalon
+    // Awan bergerak & cahaya langit di Skyport Avalon
     if (state.district === 'skyport_avalon') {
       clouds.forEach(c => {
-        ctx.fillStyle = 'rgba(224, 242, 254, 0.14)';
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.18)';
         ctx.fillRect(Math.round(c.x), Math.round(c.y), c.w, c.h);
         ctx.fillRect(Math.round(c.x + 24), Math.round(c.y - 12), c.w - 48, 16);
       });
+      drawGlow(720, 180, 420, '#bae6fd', 0.12);
     }
 
-    // Trotoar & Jalan Raya Utama
+    // Trotoar & Jalan Raya Utama dengan tekstur HD
     ctx.fillStyle = d.sidewalk;
     ctx.fillRect(0, 385, WORLD_W, 180);
     ctx.fillRect(615, 0, 210, WORLD_H);
@@ -1771,18 +1802,92 @@
     ctx.fillRect(0, 408, WORLD_W, 134);
     ctx.fillRect(638, 0, 164, WORLD_H);
 
-    // Garis Neon Jalan
-    ctx.fillStyle = d.roadLine;
-    for (let lx = 0; lx < WORLD_W; lx += 64) ctx.fillRect(lx, 473, 34, 4);
-    for (let ly = 0; ly < WORLD_H; ly += 64) ctx.fillRect(718, ly, 4, 34);
-
-    // Genangan air dengan pantulan neon di Neo-Jakarta
-    if (state.district === 'neo_jakarta') {
-      ctx.fillStyle = 'rgba(0, 245, 212, 0.12)';
-      ctx.fillRect(360, 420, 76, 20);
-      ctx.fillStyle = 'rgba(255, 42, 133, 0.12)';
-      ctx.fillRect(920, 498, 92, 22);
+    // Detail tekstur batu cobblestone / aspal
+    if (state.district === 'old_lantern') {
+      for (let bx = 0; bx < WORLD_W; bx += 26) {
+        for (let by = 412; by < 536; by += 18) {
+          const offset = ((by / 18) % 2) * 13;
+          ctx.fillStyle = ((bx + by) % 52 === 0) ? 'rgba(92, 74, 82, 0.35)' : 'rgba(42, 34, 42, 0.35)';
+          ctx.fillRect(bx + offset, by, 22, 14);
+        }
+      }
+      // Lush moss & warm border kerbs along path
+      ctx.fillStyle = '#2d4a3a';
+      ctx.fillRect(0, 385, WORLD_W, 6);
+      ctx.fillRect(0, 559, WORLD_W, 6);
+    } else {
+      // Crisp curb highlights
+      ctx.fillStyle = state.district === 'skyport_avalon' ? 'rgba(186,230,253,0.35)' : 'rgba(0,245,212,0.22)';
+      ctx.fillRect(0, 408, WORLD_W, 2);
+      ctx.fillRect(0, 540, WORLD_W, 2);
+      ctx.fillRect(638, 0, 2, WORLD_H);
+      ctx.fillRect(800, 0, 2, WORLD_H);
     }
+
+    // Garis Jalan (atau batu pijakan hangat di Old Lantern)
+    if (state.district === 'old_lantern') {
+      ctx.fillStyle = 'rgba(255, 196, 120, 0.22)';
+      for (let lx = 24; lx < WORLD_W; lx += 72) ctx.fillRect(lx, 470, 36, 10);
+    } else {
+      ctx.fillStyle = d.roadLine;
+      for (let lx = 0; lx < WORLD_W; lx += 64) ctx.fillRect(lx, 473, 34, 4);
+      for (let ly = 0; ly < WORLD_H; ly += 64) ctx.fillRect(718, ly, 4, 34);
+    }
+
+    // Semak & tanaman hias alami di tepi jalan
+    const bushCoords = [
+      [330, 372], [460, 372], [960, 372], [1120, 372],
+      [300, 566], [510, 566], [920, 566], [1140, 566]
+    ];
+    bushCoords.forEach(([bx, by], i) => {
+      const sw = Math.sin(time * 1.8 + i) * 1.2;
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(bx - 16, by + 6, 32, 8);
+      ctx.fillStyle = state.district === 'skyport_avalon' ? '#0e7490' : '#143326';
+      ctx.fillRect(bx - 14 + sw, by - 6, 28, 14);
+      ctx.fillStyle = state.district === 'skyport_avalon' ? '#22d3ee' : '#23533d';
+      ctx.fillRect(bx - 10 + sw, by - 10, 20, 10);
+      if (state.district === 'old_lantern') {
+        ctx.fillStyle = (i % 2 === 0) ? '#fda4af' : '#fde047';
+        ctx.fillRect(bx - 4 + sw, by - 6, 3, 3);
+        ctx.fillRect(bx + 5 + sw, by - 3, 3, 3);
+      }
+    });
+
+    // Genangan air reflektif dengan cahaya neon / alami
+    if (state.district === 'neo_jakarta') {
+      const pPulse = 0.8 + Math.sin(time * 2.5) * 0.2;
+      drawGlow(398, 430, 58, '#00f5d4', 0.16 * pPulse);
+      drawGlow(966, 509, 64, '#ff2a85', 0.16 * pPulse);
+      ctx.fillStyle = 'rgba(0, 245, 212, 0.22)';
+      ctx.fillRect(360, 420, 76, 20);
+      ctx.fillStyle = 'rgba(255, 42, 133, 0.22)';
+      ctx.fillRect(920, 498, 92, 22);
+      ctx.fillStyle = 'rgba(255,255,255,0.22)';
+      ctx.fillRect(374, 424, 24, 2);
+      ctx.fillRect(940, 504, 30, 2);
+    }
+
+    // Sorotan cahaya alami / god rays halus melintasi peta
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const rayColor = state.district === 'old_lantern'
+      ? 'rgba(186, 210, 255, 0.045)'
+      : state.district === 'skyport_avalon'
+        ? 'rgba(224, 242, 254, 0.06)'
+        : 'rgba(56, 189, 248, 0.035)';
+    ctx.fillStyle = rayColor;
+    for (let rx = 140; rx < WORLD_W; rx += 380) {
+      const drift = Math.sin(time * 0.4 + rx) * 18;
+      ctx.beginPath();
+      ctx.moveTo(rx + drift, 0);
+      ctx.lineTo(rx + 120 + drift, 0);
+      ctx.lineTo(rx - 60 + drift, WORLD_H);
+      ctx.lineTo(rx - 180 + drift, WORLD_H);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
 
     // Kolam reflektif, dinding batu & jembatan batu melengkung HD-2D di Old Lantern Town
     if (state.district === 'old_lantern') {
