@@ -1257,8 +1257,8 @@
     for (const p of d.portals) if (Math.hypot(state.x - p.x, state.y - p.y) < 58) { state.nearPortal = p; break; }
     for (const b of d.buildings) {
       const dx = b.x + b.w / 2;
-      const dy = b.y + b.h + 14;
-      if (Math.hypot(state.x - dx, state.y - dy) < 52) { state.nearDoor = b; break; }
+      const dy = b.y + b.h + 16;
+      if (Math.hypot(state.x - dx, state.y - dy) < 78) { state.nearDoor = b; break; }
     }
 
     if (state.nearDoor) { hint.textContent = '[E] Masuk ke ' + state.nearDoor.sign; hint.style.display = 'block'; }
@@ -1392,6 +1392,55 @@
       // Roof ridge beam
       ctx.fillStyle = '#2a2438';
       ctx.fillRect(x + 12, y - 6, w - 24, 5);
+
+      // Stone chimney with gentle rising smoke
+      ctx.fillStyle = '#2d2630';
+      ctx.fillRect(x + w - 44, y - 22, 16, 22);
+      ctx.fillStyle = '#403742';
+      ctx.fillRect(x + w - 46, y - 24, 20, 5);
+      for (let s = 0; s < 3; s++) {
+        const sp = ((time * 16 + s * 14 + x) % 42);
+        ctx.fillStyle = `rgba(203, 213, 225, ${Math.max(0, 0.24 - sp * 0.005)})`;
+        ctx.beginPath();
+        ctx.arc(x + w - 36 + Math.sin(time * 2 + s) * 6, y - 28 - sp, 5 + sp * 0.14, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Hanging porch lanterns & potted plants flanking the door
+      [dx - 16, dx + 52].forEach((lx) => {
+        drawGlow(lx, dy + 8, 34, '#ffaa44', 0.34);
+        ctx.fillStyle = '#1b1114';
+        ctx.fillRect(lx - 2, dy - 6, 4, 8);
+        ctx.fillStyle = '#ffb347';
+        ctx.fillRect(lx - 3, dy + 2, 6, 8);
+        // Potted plant below
+        ctx.fillStyle = '#5c3422';
+        ctx.fillRect(lx - 5, y + h - 8, 10, 8);
+        ctx.fillStyle = '#1f5438';
+        ctx.fillRect(lx - 6, y + h - 14, 12, 7);
+      });
+
+      // Clear glowing stone entrance steps & welcome mat + floating indicator
+      const isNear = (state.nearDoor === b);
+      const bobArrow = Math.sin(time * 5) * 3;
+      ctx.fillStyle = '#4f4552';
+      ctx.fillRect(x + w / 2 - 26, y + h - 2, 52, 8);
+      ctx.fillStyle = isNear ? 'rgba(255, 196, 80, 0.55)' : 'rgba(255, 179, 71, 0.28)';
+      ctx.fillRect(x + w / 2 - 24, y + h + 6, 48, 14);
+      ctx.strokeStyle = isNear ? '#fde047' : 'rgba(255, 179, 71, 0.65)';
+      ctx.lineWidth = isNear ? 2 : 1;
+      ctx.strokeRect(x + w / 2 - 24, y + h + 6, 48, 14);
+      drawGlow(x + w / 2, y + h + 13, isNear ? 48 : 30, '#ffaa44', isNear ? 0.38 : 0.2);
+
+      // Floating chevron & label
+      ctx.font = 'bold 9px "Courier New", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = isNear ? '#fef08a' : 'rgba(255, 224, 150, 0.85)';
+      ctx.fillText('▼', x + w / 2, y + h + 28 + bobArrow);
+      if (isNear) {
+        ctx.fillStyle = '#fef9c3';
+        ctx.fillText('MASUK [E]', x + w / 2, y + h + 38 + bobArrow);
+      }
 
       // Warm hanging signboard
       ctx.font = 'bold 10px "Courier New", monospace';
