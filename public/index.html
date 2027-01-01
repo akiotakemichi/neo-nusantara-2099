@@ -1,0 +1,1625 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Neo-Nusantara 2099 - Pixel City Multiplayer</title>
+<style>
+  * {
+    box-sizing: border-box;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: manipulation;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #050712;
+    color: #e2e8f0;
+    font-family: 'Courier New', Courier, monospace;
+  }
+  canvas#gameCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+
+  /* Overlay scanline CRT sangat halus agar tetap tajam */
+  .crt-overlay {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 4;
+    background:
+      radial-gradient(circle at center, transparent 55%, rgba(2, 4, 12, 0.52) 100%),
+      linear-gradient(rgba(0,0,0,0) 50%, rgba(0,0,0,0.06) 50%);
+    background-size: 100% 100%, 100% 3px;
+  }
+
+  /* Login Overlay Glassmorphism */
+  #loginOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(4, 7, 18, 0.36);
+    backdrop-filter: blur(3px);
+  }
+  .login-card {
+    width: 100%;
+    max-width: 400px;
+    background: rgba(9, 14, 29, 0.86);
+    border: 2px solid #00f5d4;
+    box-shadow: 0 0 36px rgba(0, 245, 212, 0.25), 0 0 12px rgba(255, 42, 133, 0.15) inset;
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .badge {
+    display: inline-block;
+    background: linear-gradient(90deg, #ff2a85, #fbbf24);
+    color: #050712;
+    font-size: 10px;
+    font-weight: 900;
+    padding: 3px 9px;
+    border-radius: 4px;
+    letter-spacing: 1px;
+    margin-bottom: 8px;
+  }
+  .game-title {
+    margin: 0;
+    font-size: 22px;
+    line-height: 1.2;
+    color: #00f5d4;
+    text-shadow: 2px 2px 0 #ff2a85, 0 0 14px rgba(0, 245, 212, 0.55);
+    letter-spacing: 1px;
+  }
+  .game-sub {
+    margin: 6px 0 14px;
+    font-size: 11px;
+    color: #94a3b8;
+  }
+  .field-label {
+    display: block;
+    font-size: 10px;
+    font-weight: bold;
+    color: #38bdf8;
+    letter-spacing: 0.8px;
+    margin: 12px 0 5px;
+  }
+  .text-input {
+    width: 100%;
+    padding: 9px 11px;
+    background: rgba(15, 23, 42, 0.9);
+    border: 2px solid #334155;
+    border-radius: 6px;
+    color: #fff;
+    font-family: inherit;
+    font-size: 13px;
+    outline: none;
+  }
+  .text-input:focus {
+    border-color: #00f5d4;
+    box-shadow: 0 0 10px rgba(0, 245, 212, 0.35);
+  }
+  .color-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 8px;
+  }
+  .color-opt {
+    height: 28px;
+    border-radius: 6px;
+    border: 2px solid #334155;
+    cursor: pointer;
+    transition: transform 0.12s;
+  }
+  .color-opt.active {
+    border: 2px solid #fff;
+    transform: scale(1.12);
+    box-shadow: 0 0 10px currentColor;
+  }
+  .district-list {
+    display: grid;
+    gap: 6px;
+  }
+  .dist-opt {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 11px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 2px solid #334155;
+    border-radius: 6px;
+    color: #e2e8f0;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .dist-opt.active {
+    border-color: #00f5d4;
+    background: rgba(0, 245, 212, 0.15);
+    color: #00f5d4;
+    font-weight: bold;
+  }
+  .btn-enter {
+    width: 100%;
+    margin-top: 16px;
+    padding: 12px;
+    border: none;
+    border-radius: 8px;
+    border-bottom: 4px solid #0284c7;
+    background: linear-gradient(90deg, #00f5d4, #38bdf8);
+    color: #040712;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 900;
+    letter-spacing: 1px;
+    cursor: pointer;
+    box-shadow: 0 6px 20px rgba(0, 245, 212, 0.35);
+  }
+  .btn-enter:active {
+    transform: translateY(2px);
+    border-bottom-width: 2px;
+  }
+  .login-note {
+    margin: 10px 0 0;
+    text-align: center;
+    font-size: 10px;
+    color: #94a3b8;
+  }
+  .auth-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin: 10px 0 4px;
+  }
+  .auth-tab {
+    padding: 8px;
+    border: 2px solid #334155;
+    border-radius: 6px;
+    background: rgba(15, 23, 42, 0.85);
+    color: #94a3b8;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: bold;
+    letter-spacing: 0.6px;
+    cursor: pointer;
+  }
+  .auth-tab.active {
+    border-color: #00f5d4;
+    background: rgba(0, 245, 212, 0.16);
+    color: #00f5d4;
+  }
+  .auth-msg {
+    display: none;
+    margin-top: 10px;
+    padding: 8px 10px;
+    border-radius: 6px;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+  .auth-msg.error {
+    display: block;
+    background: rgba(239, 68, 68, 0.16);
+    border: 1px solid #ef4444;
+    color: #fecaca;
+  }
+  .auth-msg.success {
+    display: block;
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid #10b981;
+    color: #a7f3d0;
+  }
+  .btn-enter:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+
+  /* HUD */
+  #hud {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    pointer-events: none;
+    display: none;
+  }
+  .hud-top-left {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .hud-panel {
+    background: rgba(8, 12, 26, 0.82);
+    backdrop-filter: blur(6px);
+    border: 2px solid rgba(0, 245, 212, 0.85);
+    border-radius: 8px;
+    padding: 7px 11px;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.4);
+  }
+  .dist-header {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 13px;
+    font-weight: bold;
+    color: #00f5d4;
+  }
+  .online-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 10px;
+    background: rgba(16, 185, 129, 0.18);
+    border: 1px solid #10b981;
+    color: #6ee7b7;
+    padding: 1px 6px;
+    border-radius: 99px;
+  }
+  .online-dot {
+    width: 6px;
+    height: 6px;
+    background: #10b981;
+    border-radius: 50%;
+    box-shadow: 0 0 6px #10b981;
+  }
+  .dist-sub {
+    font-size: 10px;
+    color: #94a3b8;
+    margin-top: 2px;
+  }
+  .tp-row {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .tp-btn {
+    background: rgba(10, 15, 30, 0.86);
+    border: 1px solid #475569;
+    border-radius: 5px;
+    color: #cbd5e1;
+    font-family: inherit;
+    font-size: 10px;
+    font-weight: bold;
+    padding: 5px 9px;
+    cursor: pointer;
+  }
+  .tp-btn.active {
+    border-color: #00f5d4;
+    color: #00f5d4;
+    background: rgba(0, 245, 212, 0.18);
+  }
+
+  /* Minimap Radar */
+  .hud-top-right {
+    position: fixed;
+    top: 10px;
+    right: 10px;
+    pointer-events: auto;
+  }
+  .minimap-box {
+    background: rgba(8, 12, 26, 0.85);
+    backdrop-filter: blur(6px);
+    border: 2px solid rgba(0, 245, 212, 0.85);
+    border-radius: 8px;
+    padding: 5px;
+  }
+  .minimap-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 9px;
+    color: #00f5d4;
+    margin-bottom: 3px;
+  }
+  #minimapCanvas {
+    display: block;
+    width: 126px;
+    height: 84px;
+    border-radius: 4px;
+    border: 1px solid #334155;
+    background: #060a14;
+  }
+
+  /* Badge Interaksi */
+  #interactHint {
+    position: fixed;
+    bottom: 136px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(9, 13, 28, 0.92);
+    border: 2px solid #fbbf24;
+    border-radius: 8px;
+    color: #fde68a;
+    font-size: 11px;
+    font-weight: bold;
+    padding: 6px 13px;
+    display: none;
+    white-space: nowrap;
+    box-shadow: 0 0 16px rgba(251, 191, 36, 0.35);
+  }
+
+  /* Live Chat Box */
+  .chat-box {
+    position: fixed;
+    bottom: 10px;
+    left: 10px;
+    width: 268px;
+    max-width: calc(100vw - 166px);
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  #chatLog {
+    background: rgba(7, 11, 24, 0.78);
+    backdrop-filter: blur(5px);
+    border: 1px solid rgba(0, 245, 212, 0.55);
+    border-radius: 7px;
+    padding: 6px 8px;
+    height: 92px;
+    overflow-y: auto;
+    font-size: 11px;
+    line-height: 1.38;
+  }
+  .chat-form {
+    display: flex;
+    gap: 4px;
+  }
+  #chatInput {
+    flex: 1;
+    min-width: 0;
+    background: rgba(10, 15, 30, 0.92);
+    border: 2px solid #00f5d4;
+    border-radius: 6px;
+    color: #fff;
+    padding: 5px 8px;
+    font-family: inherit;
+    font-size: 11px;
+    outline: none;
+  }
+  .chat-send {
+    background: #00f5d4;
+    border: none;
+    border-radius: 6px;
+    color: #050814;
+    font-family: inherit;
+    font-weight: 900;
+    font-size: 10px;
+    padding: 0 10px;
+    cursor: pointer;
+  }
+
+  /* D-Pad Sentuh */
+  .touch-controls {
+    position: fixed;
+    bottom: 10px;
+    right: 10px;
+    pointer-events: auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+  }
+  .dpad-row { display: flex; gap: 4px; }
+  .dpad-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    background: rgba(15, 23, 42, 0.85);
+    border: 2px solid #00f5d4;
+    color: #00f5d4;
+    font-size: 15px;
+    font-weight: bold;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .dpad-btn:active { background: #00f5d4; color: #050814; }
+  .act-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    background: rgba(251, 191, 36, 0.92);
+    border: 2px solid #fef3c7;
+    color: #050814;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 900;
+    cursor: pointer;
+  }
+  .act-btn:active { background: #fef3c7; }
+
+  /* Modal Dialog Interaksi */
+  #dialogOverlay {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.58);
+    backdrop-filter: blur(3px);
+    padding: 16px;
+  }
+  .dialog-card {
+    width: 100%;
+    max-width: 370px;
+    background: rgba(10, 15, 31, 0.96);
+    border: 2px solid #fbbf24;
+    border-radius: 10px;
+    padding: 16px;
+    box-shadow: 0 0 28px rgba(251, 191, 36, 0.35);
+  }
+  .dialog-title {
+    margin: 0 0 8px;
+    color: #fbbf24;
+    font-size: 14px;
+    border-bottom: 1px solid rgba(251, 191, 36, 0.3);
+    padding-bottom: 6px;
+  }
+  .dialog-body {
+    margin: 0 0 14px;
+    font-size: 12px;
+    line-height: 1.55;
+    color: #e2e8f0;
+  }
+  .dialog-close {
+    float: right;
+    background: #fbbf24;
+    border: none;
+    border-radius: 6px;
+    color: #050814;
+    font-family: inherit;
+    font-weight: 900;
+    font-size: 11px;
+    padding: 6px 14px;
+    cursor: pointer;
+  }
+
+  @media (min-width: 900px) {
+    .chat-box { width: 325px; }
+    .touch-controls { opacity: 0.65; transition: opacity 0.2s; }
+    .touch-controls:hover { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="gameCanvas"></canvas>
+<div class="crt-overlay"></div>
+
+<!-- Login Overlay Transparan di atas Kota Hidup -->
+<div id="loginOverlay">
+  <div class="login-card">
+    <span class="badge">ENHANCED PIXEL EDITION</span>
+    <h1 class="game-title">NEO-NUSANTARA 2099</h1>
+    <p class="game-sub">3 kota masa depan &bull; multiplayer real-time &bull; live chat</p>
+
+    <div class="auth-tabs">
+      <button type="button" id="tabLogin" class="auth-tab active">MASUK</button>
+      <button type="button" id="tabRegister" class="auth-tab">DAFTAR</button>
+    </div>
+
+    <label class="field-label" for="nicknameInput">USERNAME</label>
+    <input id="nicknameInput" class="text-input" type="text" maxlength="16" autocomplete="username" placeholder="3-16 karakter (huruf/angka/_)">
+
+    <label class="field-label" for="passwordInput">PASSWORD</label>
+    <input id="passwordInput" class="text-input" type="password" maxlength="64" autocomplete="current-password" placeholder="Minimal 4 karakter">
+
+    <label class="field-label">WARNA JAKET &amp; DRONE PET</label>
+    <div id="colorGrid" class="color-grid"></div>
+
+    <label class="field-label">PILIH KOTA AWAL</label>
+    <div id="districtList" class="district-list">
+      <button type="button" class="dist-opt active" data-dist="neo_jakarta">
+        <span>Neo-Jakarta</span><span style="font-size:10px;opacity:0.8">Cyberpunk Rain</span>
+      </button>
+      <button type="button" class="dist-opt" data-dist="skyport_avalon">
+        <span>Skyport Avalon</span><span style="font-size:10px;opacity:0.8">Cloud Sky-Deck</span>
+      </button>
+      <button type="button" class="dist-opt" data-dist="old_lantern">
+        <span>Old Lantern Town</span><span style="font-size:10px;opacity:0.8">Lantern &amp; Koi</span>
+      </button>
+    </div>
+
+    <div id="authMsg" class="auth-msg"></div>
+    <button id="enterBtn" class="btn-enter">MASUK KOTA</button>
+    <p class="login-note">Username unik &mdash; satu username hanya bisa dipakai satu akun.</p>
+  </div>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-top-left">
+    <div class="hud-panel">
+      <div class="dist-header">
+        <span id="hudCityName">NEO-JAKARTA</span>
+        <span class="online-pill"><span class="online-dot"></span><span id="onlineCount">1</span></span>
+      </div>
+      <div id="hudCitySub" class="dist-sub">Cyberpunk Hub &amp; Monorail</div>
+    </div>
+    <div class="tp-row">
+      <button class="tp-btn active" id="tp-neo_jakarta" onclick="window.switchDistrict('neo_jakarta')">Jakarta</button>
+      <button class="tp-btn" id="tp-skyport_avalon" onclick="window.switchDistrict('skyport_avalon')">Avalon</button>
+      <button class="tp-btn" id="tp-old_lantern" onclick="window.switchDistrict('old_lantern')">Lantern</button>
+    </div>
+  </div>
+
+  <div class="hud-top-right">
+    <div class="minimap-box">
+      <div class="minimap-label"><span>RADAR</span><span id="coordsLabel">0,0</span></div>
+      <canvas id="minimapCanvas" width="126" height="84"></canvas>
+    </div>
+  </div>
+
+  <div id="interactHint">[E] Interaksi</div>
+
+  <div class="chat-box">
+    <div id="chatLog">
+      <div style="color:#00f5d4">[SISTEM] Selamat datang di Neo-Nusantara 2099!</div>
+      <div style="color:#94a3b8">[TIPS] WASD jalan, E/Spasi interaksi, Enter chat.</div>
+    </div>
+    <form class="chat-form" id="chatForm">
+      <input id="chatInput" type="text" maxlength="70" placeholder="Ketik pesan... (Enter)">
+      <button type="submit" class="chat-send">KIRIM</button>
+    </form>
+  </div>
+
+  <div class="touch-controls">
+    <button class="dpad-btn" data-key="ArrowUp">▲</button>
+    <div class="dpad-row">
+      <button class="dpad-btn" data-key="ArrowLeft">◀</button>
+      <button class="act-btn" id="touchInteractBtn">E</button>
+      <button class="dpad-btn" data-key="ArrowRight">▶</button>
+    </div>
+    <button class="dpad-btn" data-key="ArrowDown">▼</button>
+  </div>
+</div>
+
+<!-- Dialog Interaksi -->
+<div id="dialogOverlay">
+  <div class="dialog-card">
+    <h3 id="dialogTitle" class="dialog-title">INFO</h3>
+    <p id="dialogBody" class="dialog-body"></p>
+    <button id="dialogCloseBtn" class="dialog-close">TUTUP</button>
+    <div style="clear:both"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  // ============================================================
+  // 1. KONSTANTA DUNIA & DISTRIK
+  // ============================================================
+  const WORLD_W = 1440;
+  const WORLD_H = 980;
+
+  const AVATAR_COLORS = [
+    { id: 'cyan', body: '#00f5d4', trim: '#0284c7', hair: '#0f172a' },
+    { id: 'pink', body: '#ff2a85', trim: '#9d174d', hair: '#2e1065' },
+    { id: 'amber', body: '#fbbf24', trim: '#b45309', hair: '#451a03' },
+    { id: 'violet', body: '#a78bfa', trim: '#5b21b6', hair: '#1e1b4b' },
+    { id: 'lime', body: '#4ade80', trim: '#15803d', hair: '#052e16' },
+    { id: 'sky', body: '#38bdf8', trim: '#0369a1', hair: '#082f49' }
+  ];
+
+  const DISTRICTS = {
+    neo_jakarta: {
+      id: 'neo_jakarta',
+      name: 'NEO-JAKARTA',
+      sub: 'Cyberpunk Hub & Monorail',
+      skyTop: '#060918',
+      skyBottom: '#131d3b',
+      groundBase: '#0d1424',
+      groundTile: '#111a2e',
+      road: '#182136',
+      sidewalk: '#232e47',
+      roadLine: '#00f5d4',
+      accent: '#00f5d4',
+      spawn: { x: 720, y: 540 },
+      buildings: [
+        { x: 60, y: 50, w: 250, h: 175, color: '#0f172a', roof: '#1e2b4a', neon: '#00f5d4', sign: 'CYBER TOWER', awning: '#0284c7', holo: '2099' },
+        { x: 370, y: 45, w: 260, h: 160, color: '#1b1130', roof: '#311e54', neon: '#ff2a85', sign: 'NEON PLAZA', awning: '#be185d', holo: 'OPEN' },
+        { x: 790, y: 50, w: 250, h: 165, color: '#0e2033', roof: '#1a3a5c', neon: '#38bdf8', sign: 'MONORAIL HQ', awning: '#0369a1', holo: 'M-01' },
+        { x: 1100, y: 55, w: 270, h: 185, color: '#1c152e', roof: '#30244f', neon: '#fbbf24', sign: 'NEXUS CORP', awning: '#b45309', holo: 'AI-9' },
+        { x: 65, y: 675, w: 270, h: 220, color: '#131a2e', roof: '#223054', neon: '#a78bfa', sign: 'ARCADE ZONE', awning: '#6d28d9', holo: 'PLAY' },
+        { x: 1090, y: 675, w: 270, h: 220, color: '#102230', roof: '#1d3b54', neon: '#00f5d4', sign: 'DATA BANK', awning: '#0f766e', holo: 'SYNC' }
+      ],
+      lamps: [
+        { x: 340, y: 390 }, { x: 560, y: 390 }, { x: 880, y: 390 }, { x: 1100, y: 390 },
+        { x: 340, y: 560 }, { x: 560, y: 560 }, { x: 880, y: 560 }, { x: 1100, y: 560 }
+      ],
+      trees: [
+        { x: 420, y: 740, kind: 'cyber' }, { x: 520, y: 760, kind: 'cyber' },
+        { x: 920, y: 760, kind: 'cyber' }, { x: 1010, y: 740, kind: 'cyber' }
+      ],
+      props: [
+        { x: 335, y: 230, type: 'vending', color: '#ff2a85' },
+        { x: 1060, y: 230, type: 'vending', color: '#00f5d4' },
+        { x: 480, y: 620, type: 'bench' },
+        { x: 960, y: 620, type: 'bench' }
+      ],
+      portals: [
+        { x: 145, y: 475, target: 'old_lantern', label: 'OLD LANTERN', color: '#fbbf24' },
+        { x: 1295, y: 475, target: 'skyport_avalon', label: 'SKYPORT AVALON', color: '#38bdf8' }
+      ],
+      objects: [
+        { x: 720, y: 315, type: 'kiosk', title: 'KIOSK NEO-JAKARTA', text: 'Selamat datang di pusat kota 2099! Aspal basah memantulkan lampu neon dan monorail melintas setiap menit menuju Skyport Avalon.' },
+        { x: 245, y: 650, type: 'arcade', title: 'MESIN ARCADE 2099', text: 'High Score hari ini: 999.900 oleh CyberNusa! Coba tantang skor tertinggi di mesin hologram retro ini.' },
+        { x: 1120, y: 650, type: 'kiosk', title: 'TERMINAL KREDIT', text: 'Sistem transportasi kuantum beroperasi normal 24 jam. Hujan neon ringan meningkatkan estetika kota!' }
+      ]
+    },
+    skyport_avalon: {
+      id: 'skyport_avalon',
+      name: 'SKYPORT AVALON',
+      sub: 'Dek Langit & Panel Surya',
+      skyTop: '#0b1e38',
+      skyBottom: '#235280',
+      groundBase: '#163459',
+      groundTile: '#1b3f6b',
+      road: '#285282',
+      sidewalk: '#3b6fa3',
+      roadLine: '#e0f2fe',
+      accent: '#7dd3fc',
+      spawn: { x: 720, y: 540 },
+      buildings: [
+        { x: 80, y: 60, w: 270, h: 165, color: '#1c3b61', roof: '#3b6fa3', neon: '#e0f2fe', sign: 'HANGAR 01', awning: '#0284c7', holo: 'FLT-1' },
+        { x: 460, y: 50, w: 520, h: 155, color: '#163254', roof: '#2d5c8f', neon: '#7dd3fc', sign: 'AERO TERMINAL', awning: '#0369a1', holo: 'SKY' },
+        { x: 1090, y: 60, w: 270, h: 165, color: '#1c3b61', roof: '#3b6fa3', neon: '#e0f2fe', sign: 'HANGAR 02', awning: '#0284c7', holo: 'FLT-2' },
+        { x: 90, y: 685, w: 270, h: 205, color: '#1a3a61', roof: '#2d68a6', neon: '#67e8f9', sign: 'SKY GARDEN', awning: '#0891b2', holo: 'O2+' },
+        { x: 1080, y: 685, w: 270, h: 205, color: '#1a3a61', roof: '#2d68a6', neon: '#67e8f9', sign: 'OBSERVATORI', awning: '#0891b2', holo: 'STAR' }
+      ],
+      lamps: [
+        { x: 360, y: 390 }, { x: 560, y: 390 }, { x: 880, y: 390 }, { x: 1080, y: 390 },
+        { x: 360, y: 560 }, { x: 560, y: 560 }, { x: 880, y: 560 }, { x: 1080, y: 560 }
+      ],
+      trees: [
+        { x: 430, y: 745, kind: 'bio' }, { x: 530, y: 770, kind: 'bio' },
+        { x: 910, y: 770, kind: 'bio' }, { x: 1010, y: 745, kind: 'bio' }
+      ],
+      props: [
+        { x: 380, y: 230, type: 'vending', color: '#38bdf8' },
+        { x: 1050, y: 230, type: 'vending', color: '#67e8f9' },
+        { x: 480, y: 625, type: 'bench' },
+        { x: 960, y: 625, type: 'bench' }
+      ],
+      portals: [
+        { x: 145, y: 475, target: 'neo_jakarta', label: 'NEO-JAKARTA', color: '#00f5d4' },
+        { x: 1295, y: 475, target: 'old_lantern', label: 'OLD LANTERN', color: '#fbbf24' }
+      ],
+      objects: [
+        { x: 720, y: 250, type: 'kiosk', title: 'JADWAL SHUTTLE LANGIT', text: 'Keberangkatan Star-Shuttle 09 tujuan Orbit Bulan dibuka di Gate 2. Nikmati pemandangan awan di bawah dek marmer!' },
+        { x: 255, y: 660, type: 'kiosk', title: 'TAMAN SKY-GARDEN', text: 'Pohon bioluminescent menghasilkan udara bersih 99% di ketinggian 4.200 meter.' }
+      ]
+    },
+    old_lantern: {
+      id: 'old_lantern',
+      name: 'OLD LANTERN TOWN',
+      sub: 'Lampion Hangat & Kolam Koi',
+      skyTop: '#170d12',
+      skyBottom: '#33181e',
+      groundBase: '#1f1417',
+      groundTile: '#291b1f',
+      road: '#3b262c',
+      sidewalk: '#52363c',
+      roadLine: '#fbbf24',
+      accent: '#fbbf24',
+      spawn: { x: 720, y: 540 },
+      buildings: [
+        { x: 70, y: 65, w: 260, h: 170, color: '#3d1c22', roof: '#702733', neon: '#fbbf24', sign: 'KEDAI RAMEN', awning: '#b91c1c', holo: '麺' },
+        { x: 410, y: 55, w: 250, h: 155, color: '#331b29', roof: '#592944', neon: '#fb7185', sign: 'RUMAH TEH', awning: '#9f1239', holo: '茶' },
+        { x: 780, y: 55, w: 250, h: 155, color: '#3b2217', roof: '#663a24', neon: '#fbbf24', sign: 'PASAR LENTERA', awning: '#b45309', holo: '灯' },
+        { x: 1100, y: 65, w: 260, h: 170, color: '#2e1e2b', roof: '#522f4b', neon: '#f97316', sign: 'PAGODA SENI', awning: '#c2410c', holo: '禅' },
+        { x: 80, y: 685, w: 270, h: 205, color: '#381f22', roof: '#612d34', neon: '#fbbf24', sign: 'PENGINAPAN', awning: '#b91c1c', holo: '宿' },
+        { x: 1090, y: 685, w: 270, h: 205, color: '#301d27', roof: '#542c41', neon: '#fb7185', sign: 'TOKO KLASIK', awning: '#9d174d', holo: '店' }
+      ],
+      lamps: [
+        { x: 350, y: 390 }, { x: 540, y: 390 }, { x: 900, y: 390 }, { x: 1090, y: 390 },
+        { x: 350, y: 560 }, { x: 540, y: 560 }, { x: 900, y: 560 }, { x: 1090, y: 560 }
+      ],
+      trees: [
+        { x: 420, y: 745, kind: 'sakura' }, { x: 520, y: 770, kind: 'sakura' },
+        { x: 920, y: 770, kind: 'sakura' }, { x: 1020, y: 745, kind: 'sakura' }
+      ],
+      props: [
+        { x: 355, y: 235, type: 'vending', color: '#f97316' },
+        { x: 1065, y: 235, type: 'vending', color: '#fbbf24' },
+        { x: 470, y: 625, type: 'bench' },
+        { x: 970, y: 625, type: 'bench' }
+      ],
+      portals: [
+        { x: 145, y: 475, target: 'skyport_avalon', label: 'SKYPORT AVALON', color: '#38bdf8' },
+        { x: 1295, y: 475, target: 'neo_jakarta', label: 'NEO-JAKARTA', color: '#00f5d4' }
+      ],
+      objects: [
+        { x: 205, y: 270, type: 'kiosk', title: 'KEDAI RAMEN HOLOGRAM', text: 'Menu spesial malam ini: Ramen Cyber Pedas Manis dengan kuah kaldu gurih & suasana lampion hangat!' },
+        { x: 900, y: 245, type: 'kiosk', title: 'SEJARAH LENTERA', text: 'Old Lantern Town menjaga suasana hangat tradisional dengan jembatan kayu di atas kolam koi bercahaya.' }
+      ]
+    }
+  };
+
+  // ============================================================
+  // 2. CANVAS, STATE & MULTIPLAYER
+  // ============================================================
+  const canvas = document.getElementById('gameCanvas');
+  const ctx = canvas.getContext('2d');
+  const minimapCanvas = document.getElementById('minimapCanvas');
+  const minimapCtx = minimapCanvas.getContext('2d');
+
+  const STORAGE_PREFIX = 'neonusantara_v2_';
+  const CHANNEL_NAME = 'neonusantara_2099_v2';
+  const bc = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel(CHANNEL_NAME) : null;
+
+  const state = {
+    started: false,
+    id: 'u_' + Math.random().toString(36).slice(2, 9),
+    name: 'Warga',
+    colorId: 'cyan',
+    district: 'neo_jakarta',
+    x: 720,
+    y: 540,
+    dir: 'down',
+    moving: false,
+    frame: 0,
+    bubble: '',
+    bubbleUntil: 0,
+    nearObj: null,
+    nearPortal: null,
+    lastSync: 0,
+    monorailX: -360
+  };
+
+  const keys = {};
+  const remotePlayers = new Map();
+  const particles = [];
+
+  const bots = [
+    { id: 'b1', name: 'Nara-AI', colorId: 'pink', district: 'neo_jakarta', x: 520, y: 455, tx: 920, ty: 455, speed: 1.0, dir: 'right', bubble: 'Hujan neonnya keren!', bubbleUntil: 0 },
+    { id: 'b2', name: 'Kaito', colorId: 'amber', district: 'neo_jakarta', x: 880, y: 530, tx: 500, ty: 530, speed: 0.9, dir: 'left', bubble: '', bubbleUntil: 0 },
+    { id: 'b3', name: 'Awan-07', colorId: 'sky', district: 'skyport_avalon', x: 560, y: 440, tx: 880, ty: 510, speed: 0.95, dir: 'right', bubble: 'Selamat datang di Skyport!', bubbleUntil: 0 },
+    { id: 'b4', name: 'Raka', colorId: 'lime', district: 'old_lantern', x: 520, y: 470, tx: 900, ty: 470, speed: 0.85, dir: 'right', bubble: 'Ramen di pojok enak banget!', bubbleUntil: 0 }
+  ];
+
+  // Partikel atmosfer
+  let rains = [], splashes = [], clouds = [], drones = [], petals = [], stars = [];
+  function initAmbient() {
+    stars = Array.from({ length: 60 }, () => ({ x: Math.random() * WORLD_W, y: Math.random() * 140, phase: Math.random() * 6.28 }));
+    rains = Array.from({ length: 110 }, () => ({ x: Math.random() * 1500, y: Math.random() * 900, speed: 8 + Math.random() * 5, len: 12 + Math.random() * 10 }));
+    clouds = Array.from({ length: 14 }, () => ({ x: Math.random() * WORLD_W, y: Math.random() * WORLD_H, w: 120 + Math.random() * 140, h: 40 + Math.random() * 34, speed: 0.25 + Math.random() * 0.35 }));
+    drones = Array.from({ length: 6 }, (_, i) => ({ x: 180 + i * 220, y: 240 + (i % 2) * 340, phase: i * 1.4, speed: 1.15 + (i % 3) * 0.35, color: i % 2 === 0 ? '#00f5d4' : '#ff2a85' }));
+    petals = Array.from({ length: 42 }, () => ({ x: Math.random() * WORLD_W, y: Math.random() * WORLD_H, vx: 0.4 + Math.random() * 0.5, vy: 0.5 + Math.random() * 0.6, phase: Math.random() * 6.28 }));
+  }
+
+  function spawnBurst(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + Math.random() * 0.3;
+      const spd = 1.2 + Math.random() * 2.4;
+      particles.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life: 22 + Math.random() * 14, maxLife: 36, color });
+    }
+  }
+
+  // Multiplayer BroadcastChannel + localStorage
+  function broadcastPacket(packet) {
+    if (bc) bc.postMessage(packet);
+    if (packet.type === 'pos') {
+      try { localStorage.setItem(STORAGE_PREFIX + state.id, JSON.stringify(packet.data)); } catch (e) {}
+    }
+  }
+  if (bc) {
+    bc.onmessage = (ev) => {
+      const msg = ev.data;
+      if (!msg) return;
+      if (msg.type === 'pos' && msg.data && msg.data.id !== state.id) {
+        remotePlayers.set(msg.data.id, msg.data);
+        updateOnlineCount();
+      } else if (msg.type === 'chat' && msg.data && msg.data.id !== state.id) {
+        const rp = remotePlayers.get(msg.data.id);
+        if (rp) { rp.bubble = msg.data.text; rp.bubbleUntil = Date.now() + 4500; }
+        addChatLine(msg.data.name, msg.data.text, msg.data.color);
+      } else if (msg.type === 'leave' && msg.id) {
+        remotePlayers.delete(msg.id);
+        updateOnlineCount();
+      }
+    };
+  }
+  function pollStorage() {
+    const now = Date.now();
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith(STORAGE_PREFIX)) {
+          const data = JSON.parse(localStorage.getItem(k) || 'null');
+          if (data && data.id !== state.id && now - data.updatedAt < 12000) remotePlayers.set(data.id, data);
+          else if (data && now - data.updatedAt >= 12000) localStorage.removeItem(k);
+        }
+      }
+    } catch (e) {}
+    remotePlayers.forEach((p, id) => { if (now - p.updatedAt > 12000) remotePlayers.delete(id); });
+    updateOnlineCount();
+  }
+  function syncMyPosition(force) {
+    if (!state.started) return;
+    const now = Date.now();
+    if (!force && now - state.lastSync < 120) return;
+    state.lastSync = now;
+    broadcastPacket({
+      type: 'pos',
+      data: { id: state.id, name: state.name, colorId: state.colorId, district: state.district, x: Math.round(state.x), y: Math.round(state.y), dir: state.dir, moving: state.moving, updatedAt: now }
+    });
+  }
+  function updateOnlineCount() {
+    let count = state.started ? 1 : 0;
+    remotePlayers.forEach(p => { if (p.district === state.district) count++; });
+    bots.forEach(b => { if (b.district === state.district) count++; });
+    document.getElementById('onlineCount').textContent = count;
+  }
+
+  // ============================================================
+  // 3. UI & KONTROL
+  // ============================================================
+  function setupUI() {
+    const colorGrid = document.getElementById('colorGrid');
+    AVATAR_COLORS.forEach((c, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'color-opt' + (idx === 0 ? ' active' : '');
+      btn.style.background = c.body;
+      btn.style.color = c.body;
+      btn.onclick = () => {
+        state.colorId = c.id;
+        colorGrid.querySelectorAll('.color-opt').forEach(el => el.classList.remove('active'));
+        btn.classList.add('active');
+      };
+      colorGrid.appendChild(btn);
+    });
+
+    document.querySelectorAll('.dist-opt').forEach(btn => {
+      btn.onclick = () => {
+        document.querySelectorAll('.dist-opt').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.district = btn.dataset.dist;
+      };
+    });
+
+    let authMode = 'login';
+    const tabLogin = document.getElementById('tabLogin');
+    const tabRegister = document.getElementById('tabRegister');
+    const enterBtn = document.getElementById('enterBtn');
+    const authMsg = document.getElementById('authMsg');
+    const passwordInput = document.getElementById('passwordInput');
+
+    function showAuthMsg(text, type) {
+      authMsg.textContent = text;
+      authMsg.className = 'auth-msg ' + (type || 'error');
+    }
+    function clearAuthMsg() {
+      authMsg.textContent = '';
+      authMsg.className = 'auth-msg';
+    }
+    function setAuthMode(mode) {
+      authMode = mode;
+      tabLogin.classList.toggle('active', mode === 'login');
+      tabRegister.classList.toggle('active', mode === 'register');
+      enterBtn.textContent = mode === 'register' ? 'DAFTAR & MASUK KOTA' : 'MASUK KOTA';
+      passwordInput.setAttribute('autocomplete', mode === 'register' ? 'new-password' : 'current-password');
+      clearAuthMsg();
+    }
+    tabLogin.onclick = () => setAuthMode('login');
+    tabRegister.onclick = () => setAuthMode('register');
+
+    function enterGameWithUser(user) {
+      state.name = user.username;
+      if (user.colorId) state.colorId = user.colorId;
+      if (user.district && DISTRICTS[user.district]) state.district = user.district;
+      const d = DISTRICTS[state.district];
+      state.x = d.spawn.x;
+      state.y = d.spawn.y;
+      state.started = true;
+      document.getElementById('loginOverlay').style.display = 'none';
+      document.getElementById('hud').style.display = 'block';
+      spawnBurst(state.x, state.y, d.accent, 18);
+      updateCityHUD();
+      syncMyPosition(true);
+      updateOnlineCount();
+    }
+
+    // Pulihkan sesi jika sudah pernah login
+    fetch('/api/me').then(async (res) => {
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.user) {
+        document.getElementById('nicknameInput').value = data.user.username;
+        showAuthMsg(`Sesi aktif sebagai ${data.user.username}. Masukkan password untuk masuk ulang atau klik Daftar untuk akun baru.`, 'success');
+      }
+    }).catch(() => {});
+
+    enterBtn.onclick = async () => {
+      const username = document.getElementById('nicknameInput').value.trim();
+      const password = passwordInput.value;
+      clearAuthMsg();
+
+      if (!username || !password) {
+        showAuthMsg('Username dan password wajib diisi.', 'error');
+        return;
+      }
+
+      enterBtn.disabled = true;
+      const originalText = enterBtn.textContent;
+      enterBtn.textContent = authMode === 'register' ? 'MENDAFTAR...' : 'MEMVERIFIKASI...';
+
+      try {
+        const endpoint = authMode === 'register' ? '/api/register' : '/api/login';
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            username,
+            password,
+            colorId: state.colorId,
+            district: state.district
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          showAuthMsg(data.error || 'Terjadi kesalahan, silakan coba lagi.', 'error');
+          return;
+        }
+        // Simpan pilihan warna/distrik terbaru jika login
+        if (authMode === 'login') {
+          fetch('/api/profile', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ colorId: state.colorId, district: state.district })
+          }).catch(() => {});
+        }
+        enterGameWithUser({ ...data.user, colorId: state.colorId, district: state.district });
+      } catch (err) {
+        showAuthMsg('Gagal terhubung ke server. Pastikan server sedang berjalan.', 'error');
+      } finally {
+        enterBtn.disabled = false;
+        enterBtn.textContent = originalText;
+      }
+    };
+
+    document.getElementById('dialogCloseBtn').onclick = () => { document.getElementById('dialogOverlay').style.display = 'none'; };
+
+    document.getElementById('chatForm').onsubmit = (e) => {
+      e.preventDefault();
+      const input = document.getElementById('chatInput');
+      const text = input.value.trim().slice(0, 70);
+      if (text) {
+        const col = (AVATAR_COLORS.find(c => c.id === state.colorId) || AVATAR_COLORS[0]).body;
+        state.bubble = text;
+        state.bubbleUntil = Date.now() + 4500;
+        addChatLine(state.name, text, col);
+        broadcastPacket({ type: 'chat', data: { id: state.id, name: state.name, text, color: col } });
+      }
+      input.value = '';
+      input.blur();
+    };
+
+    document.querySelectorAll('.dpad-btn').forEach(btn => {
+      const k = btn.dataset.key;
+      const down = (e) => { e.preventDefault(); keys[k] = true; };
+      const up = (e) => { e.preventDefault(); keys[k] = false; };
+      btn.addEventListener('touchstart', down, { passive: false });
+      btn.addEventListener('touchend', up, { passive: false });
+      btn.addEventListener('mousedown', down);
+      btn.addEventListener('mouseup', up);
+      btn.addEventListener('mouseleave', up);
+    });
+    document.getElementById('touchInteractBtn').addEventListener('click', triggerInteract);
+  }
+
+  function updateCityHUD() {
+    const d = DISTRICTS[state.district];
+    document.getElementById('hudCityName').textContent = d.name;
+    document.getElementById('hudCitySub').textContent = d.sub;
+    Object.keys(DISTRICTS).forEach(k => {
+      const b = document.getElementById('tp-' + k);
+      if (b) b.classList.toggle('active', k === state.district);
+    });
+  }
+
+  window.switchDistrict = function(id) {
+    if (!DISTRICTS[id]) return;
+    state.district = id;
+    state.x = DISTRICTS[id].spawn.x;
+    state.y = DISTRICTS[id].spawn.y;
+    spawnBurst(state.x, state.y, DISTRICTS[id].accent, 22);
+    updateCityHUD();
+    syncMyPosition(true);
+    updateOnlineCount();
+    addChatLine('SISTEM', 'Teleport ke ' + DISTRICTS[id].name, '#fbbf24');
+  };
+
+  function addChatLine(name, text, color) {
+    const log = document.getElementById('chatLog');
+    const row = document.createElement('div');
+    const sp = document.createElement('span');
+    sp.style.color = color || '#00f5d4';
+    sp.style.fontWeight = 'bold';
+    sp.textContent = name + ': ';
+    const tx = document.createElement('span');
+    tx.style.color = '#f1f5f9';
+    tx.textContent = text;
+    row.appendChild(sp);
+    row.appendChild(tx);
+    log.appendChild(row);
+    log.scrollTop = log.scrollHeight;
+  }
+
+  function triggerInteract() {
+    const dlg = document.getElementById('dialogOverlay');
+    if (dlg.style.display === 'flex') { dlg.style.display = 'none'; return; }
+    if (state.nearPortal) { window.switchDistrict(state.nearPortal.target); return; }
+    if (state.nearObj) {
+      spawnBurst(state.nearObj.x, state.nearObj.y, '#fbbf24', 12);
+      document.getElementById('dialogTitle').textContent = state.nearObj.title;
+      document.getElementById('dialogBody').textContent = state.nearObj.text;
+      dlg.style.display = 'flex';
+    }
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (!state.started) return;
+    const chatInput = document.getElementById('chatInput');
+    if (e.key === 'Enter') {
+      if (document.activeElement !== chatInput) { e.preventDefault(); chatInput.focus(); }
+      return;
+    }
+    if (document.activeElement === chatInput) return;
+    if (e.key === 'e' || e.key === 'E' || e.key === ' ') { e.preventDefault(); triggerInteract(); return; }
+    if (e.key === 'Escape') { document.getElementById('dialogOverlay').style.display = 'none'; return; }
+    keys[e.key.toLowerCase()] = true;
+    keys[e.key] = true;
+  });
+  window.addEventListener('keyup', (e) => {
+    keys[e.key.toLowerCase()] = false;
+    keys[e.key] = false;
+  });
+
+  // ============================================================
+  // 4. LOGIKA UPDATE
+  // ============================================================
+  function collides(nx, ny) {
+    if (nx < 26 || nx > WORLD_W - 26 || ny < 26 || ny > WORLD_H - 26) return true;
+    const d = DISTRICTS[state.district];
+    for (const b of d.buildings) {
+      if (nx > b.x - 12 && nx < b.x + b.w + 12 && ny > b.y - 6 && ny < b.y + b.h + 10) return true;
+    }
+    if (state.district !== 'old_lantern' && Math.hypot(nx - 720, ny - 475) < 56) return true;
+    return false;
+  }
+
+  function update() {
+    const now = Date.now();
+    state.monorailX += 3.5;
+    if (state.monorailX > WORLD_W + 300) state.monorailX = -380;
+
+    clouds.forEach(c => { c.x += c.speed; if (c.x > WORLD_W + 160) c.x = -c.w; });
+    drones.forEach(dr => { dr.phase += 0.045; dr.x += dr.speed; if (dr.x > WORLD_W + 80) dr.x = -80; });
+    petals.forEach(p => {
+      p.phase += 0.03;
+      p.x += p.vx + Math.sin(p.phase) * 0.35;
+      p.y += p.vy;
+      if (p.y > WORLD_H) p.y = -10;
+      if (p.x > WORLD_W) p.x = -10;
+    });
+
+    rains.forEach(r => {
+      r.y += r.speed;
+      r.x -= 1.5;
+      if (r.y > canvas.height) {
+        if (Math.random() < 0.25) splashes.push({ x: r.x, y: canvas.height - Math.random() * 180, life: 10 });
+        r.y = -20; r.x = Math.random() * (canvas.width + 180);
+      }
+    });
+    for (let i = splashes.length - 1; i >= 0; i--) {
+      splashes[i].life--;
+      if (splashes[i].life <= 0) splashes.splice(i, 1);
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
+      pt.x += pt.vx; pt.y += pt.vy; pt.vx *= 0.94; pt.vy *= 0.94; pt.life--;
+      if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    bots.forEach(b => {
+      const dx = b.tx - b.x, dy = b.ty - b.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 10) {
+        b.tx = 320 + Math.random() * 780;
+        b.ty = 390 + Math.random() * 200;
+        if (Math.random() < 0.45) {
+          const lines = ['Kota ini keren banget!', 'Halo warga!', 'Ayo mampir ke plaza!', 'Lampu neon malam ini mantap!'];
+          b.bubble = lines[Math.floor(Math.random() * lines.length)];
+          b.bubbleUntil = now + 4000;
+        }
+      } else {
+        b.x += (dx / dist) * b.speed;
+        b.y += (dy / dist) * b.speed;
+        b.dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+      }
+    });
+
+    if (!state.started) return;
+
+    let mx = 0, my = 0;
+    if (keys['w'] || keys['ArrowUp']) { my -= 1; state.dir = 'up'; }
+    if (keys['s'] || keys['ArrowDown']) { my += 1; state.dir = 'down'; }
+    if (keys['a'] || keys['ArrowLeft']) { mx -= 1; state.dir = 'left'; }
+    if (keys['d'] || keys['ArrowRight']) { mx += 1; state.dir = 'right'; }
+
+    if (mx !== 0 || my !== 0) {
+      const len = Math.hypot(mx, my);
+      const spd = 3.5;
+      const nx = state.x + (mx / len) * spd;
+      const ny = state.y + (my / len) * spd;
+      if (!collides(nx, state.y)) state.x = nx;
+      if (!collides(state.x, ny)) state.y = ny;
+      state.moving = true;
+      state.frame += 0.22;
+      if (Math.random() < 0.16) {
+        particles.push({ x: state.x + (Math.random() - 0.5) * 10, y: state.y + 10, vx: (Math.random() - 0.5) * 0.4, vy: -0.3, life: 12, maxLife: 12, color: DISTRICTS[state.district].accent });
+      }
+      syncMyPosition(false);
+    } else {
+      state.moving = false;
+      state.frame = 0;
+    }
+
+    document.getElementById('coordsLabel').textContent = `${Math.round(state.x)},${Math.round(state.y)}`;
+
+    const d = DISTRICTS[state.district];
+    state.nearObj = null; state.nearPortal = null;
+    for (const o of d.objects) if (Math.hypot(state.x - o.x, state.y - o.y) < 58) { state.nearObj = o; break; }
+    for (const p of d.portals) if (Math.hypot(state.x - p.x, state.y - p.y) < 58) { state.nearPortal = p; break; }
+
+    const hint = document.getElementById('interactHint');
+    if (state.nearPortal) { hint.textContent = '[E] Portal ke ' + state.nearPortal.label; hint.style.display = 'block'; }
+    else if (state.nearObj) { hint.textContent = '[E] Cek ' + state.nearObj.title; hint.style.display = 'block'; }
+    else { hint.style.display = 'none'; }
+  }
+
+  // ============================================================
+  // 5. RENDER PIXEL ART TINGKAT TINGGI
+  // ============================================================
+  function drawGlow(x, y, radius, color, alpha) {
+    const g = ctx.createRadialGradient(x, y, 2, x, y, radius);
+    g.addColorStop(0, color);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
+
+  function drawBuilding(b, time) {
+    // Bayangan tanah
+    ctx.fillStyle = 'rgba(0,0,0,0.42)';
+    ctx.fillRect(b.x + 8, b.y + b.h - 4, b.w, 16);
+
+    // Dinding utama
+    ctx.fillStyle = b.color;
+    ctx.fillRect(b.x, b.y, b.w, b.h);
+
+    // Garis vertikal tekstur beton
+    ctx.fillStyle = 'rgba(255,255,255,0.03)';
+    for (let sx = b.x + 16; sx < b.x + b.w; sx += 32) ctx.fillRect(sx, b.y, 4, b.h);
+
+    // Atap 2.5D dengan unit AC & antena berkedip
+    ctx.fillStyle = b.roof;
+    ctx.fillRect(b.x, b.y, b.w, 28);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(b.x + 16, b.y - 8, 26, 12);
+    ctx.fillRect(b.x + b.w - 48, b.y - 6, 20, 10);
+
+    // Antena dengan lampu merah berkedip
+    const ax = b.x + 34, ay = b.y - 26;
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillRect(ax, ay, 2, 22);
+    if (Math.sin(time * 4 + b.x) > 0) {
+      ctx.fillStyle = '#ef4444';
+      ctx.fillRect(ax - 1, ay - 2, 4, 4);
+      drawGlow(ax + 1, ay, 14, '#ef4444', 0.5);
+    }
+
+    // Jendela menyala
+    for (let wx = b.x + 16; wx < b.x + b.w - 22; wx += 26) {
+      for (let wy = b.y + 40; wy < b.y + b.h - 38; wy += 24) {
+        const lit = ((wx + wy * 3) % 52 === 0) || Math.sin(time * 0.8 + wx * 0.1) > 0.1;
+        ctx.fillStyle = lit ? b.neon : '#080c17';
+        ctx.fillRect(wx, wy, 14, 12);
+        if (lit) {
+          ctx.fillStyle = 'rgba(255,255,255,0.35)';
+          ctx.fillRect(wx + 2, wy + 2, 4, 8);
+        }
+      }
+    }
+
+    // Kanopi / Awning lantai dasar & pintu kaca
+    ctx.fillStyle = b.awning;
+    ctx.fillRect(b.x + 8, b.y + b.h - 30, b.w - 16, 10);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    for (let ax2 = b.x + 12; ax2 < b.x + b.w - 16; ax2 += 16) ctx.fillRect(ax2, b.y + b.h - 30, 8, 10);
+    ctx.fillStyle = '#07111f';
+    ctx.fillRect(b.x + b.w / 2 - 18, b.y + b.h - 20, 36, 20);
+    ctx.fillStyle = b.neon;
+    ctx.fillRect(b.x + b.w / 2 - 14, b.y + b.h - 18, 28, 2);
+
+    // Papan Neon Utama
+    ctx.strokeStyle = b.neon;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(b.x, b.y, b.w, b.h);
+    ctx.font = 'bold 11px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText(b.sign, b.x + b.w / 2, b.y + 18);
+    drawGlow(b.x + b.w / 2, b.y + 14, 48, b.neon, 0.16);
+
+    // Papan Hologram Melayang di Samping Gedung
+    const hx = b.x + b.w - 10, hy = b.y + 44 + Math.sin(time * 2.5 + b.x) * 3;
+    ctx.fillStyle = b.neon + '33';
+    ctx.fillRect(hx - 20, hy, 32, 22);
+    ctx.strokeStyle = b.neon;
+    ctx.strokeRect(hx - 20, hy, 32, 22);
+    ctx.font = 'bold 9px "Courier New", monospace';
+    ctx.fillStyle = '#fff';
+    ctx.fillText(b.holo, hx - 4, hy + 14);
+  }
+
+  function drawTree(t, time) {
+    const sway = Math.sin(time * 2.2 + t.x * 0.05) * 2;
+    ctx.fillStyle = 'rgba(0,0,0,0.38)';
+    ctx.beginPath(); ctx.ellipse(t.x, t.y + 8, 16, 6, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#452c1e';
+    ctx.fillRect(t.x - 4, t.y - 12, 8, 20);
+    const col1 = t.kind === 'sakura' ? '#fb7185' : (t.kind === 'bio' ? '#38bdf8' : '#10b981');
+    const col2 = t.kind === 'sakura' ? '#fecdd3' : (t.kind === 'bio' ? '#bae6fd' : '#00f5d4');
+    ctx.fillStyle = col1;
+    ctx.beginPath(); ctx.arc(t.x + sway, t.y - 20, 18, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = col2;
+    ctx.beginPath(); ctx.arc(t.x - 5 + sway, t.y - 24, 9, 0, Math.PI * 2); ctx.fill();
+  }
+
+  function drawAvatar(x, y, name, colorId, dir, frame, bubble, bubbleUntil, time) {
+    const c = AVATAR_COLORS.find(v => v.id === colorId) || AVATAR_COLORS[0];
+    const bob = Math.sin(frame * 2) * 2;
+    const leg = Math.sin(frame * 2) * 3;
+
+    // Drone Pet Mini melayang di bahu
+    const px = x + 16, py = y - 22 + Math.sin(time * 4 + x * 0.05) * 4;
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(Math.round(px - 4), Math.round(py - 2), 8, 5);
+    ctx.fillStyle = c.body;
+    ctx.fillRect(Math.round(px - 2), Math.round(py - 1), 4, 2);
+    drawGlow(px, py, 12, c.body, 0.35);
+
+    // Bayangan oval grounded
+    ctx.fillStyle = 'rgba(0,0,0,0.48)';
+    ctx.beginPath(); ctx.ellipse(x, y + 12, 11, 4.5, 0, 0, Math.PI * 2); ctx.fill();
+
+    // Sepatu & Kaki
+    ctx.fillStyle = c.trim;
+    ctx.fillRect(Math.round(x - 6), Math.round(y + 4 + leg), 5, 6);
+    ctx.fillRect(Math.round(x + 1), Math.round(y + 4 - leg), 5, 6);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(Math.round(x - 6), Math.round(y + 9 + leg), 5, 3);
+    ctx.fillRect(Math.round(x + 1), Math.round(y + 9 - leg), 5, 3);
+
+    // Jaket Cyberpunk
+    ctx.fillStyle = c.body;
+    ctx.fillRect(Math.round(x - 8), Math.round(y - 9 + bob), 16, 15);
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(Math.round(x - 3), Math.round(y - 7 + bob), 6, 11);
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(Math.round(x - 1), Math.round(y - 5 + bob), 2, 7);
+
+    // Kepala & Rambut/Helm
+    ctx.fillStyle = '#fde68a';
+    ctx.fillRect(Math.round(x - 7), Math.round(y - 21 + bob), 14, 12);
+    ctx.fillStyle = c.hair;
+    ctx.fillRect(Math.round(x - 8), Math.round(y - 24 + bob), 16, 6);
+    ctx.fillStyle = c.body;
+    ctx.fillRect(Math.round(x - 8), Math.round(y - 19 + bob), 16, 2);
+
+    // Visor/Mata
+    ctx.fillStyle = '#0f172a';
+    if (dir === 'left') ctx.fillRect(Math.round(x - 6), Math.round(y - 15 + bob), 4, 3);
+    else if (dir === 'right') ctx.fillRect(Math.round(x + 2), Math.round(y - 15 + bob), 4, 3);
+    else if (dir === 'down') {
+      ctx.fillRect(Math.round(x - 4), Math.round(y - 15 + bob), 3, 3);
+      ctx.fillRect(Math.round(x + 1), Math.round(y - 15 + bob), 3, 3);
+    }
+
+    // Nameplate Neon
+    ctx.font = 'bold 10px "Courier New", monospace';
+    ctx.textAlign = 'center';
+    const nw = ctx.measureText(name).width + 10;
+    ctx.fillStyle = 'rgba(5, 8, 20, 0.85)';
+    ctx.fillRect(Math.round(x - nw / 2), Math.round(y - 40 + bob), Math.round(nw), 14);
+    ctx.strokeStyle = c.body;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(Math.round(x - nw / 2), Math.round(y - 40 + bob), Math.round(nw), 14);
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(name, Math.round(x), Math.round(y - 30 + bob));
+
+    // Gelembung Chat Retro dengan Penunjuk
+    if (bubble && Date.now() < bubbleUntil) {
+      const tw = Math.min(210, ctx.measureText(bubble).width + 16);
+      const bx = Math.round(x - tw / 2);
+      const by = Math.round(y - 65 + bob);
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(bx, by, Math.round(tw), 20);
+      ctx.strokeStyle = c.body;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx, by, Math.round(tw), 20);
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath(); ctx.moveTo(x - 4, by + 20); ctx.lineTo(x + 4, by + 20); ctx.lineTo(x, by + 25); ctx.fill();
+      ctx.fillStyle = '#050814';
+      ctx.fillText(bubble, Math.round(x), by + 13);
+    }
+  }
+
+  function render() {
+    ctx.imageSmoothingEnabled = false;
+    const d = DISTRICTS[state.district];
+    const w = canvas.width, h = canvas.height;
+    const time = Date.now() / 1000;
+
+    // Kamera sinematik lembut di layar login
+    const tx = state.started ? state.x : (720 + Math.sin(time * 0.35) * 110);
+    const ty = state.started ? state.y : (460 + Math.cos(time * 0.25) * 45);
+    const camX = Math.max(0, Math.min(WORLD_W - w, tx - w / 2));
+    const camY = Math.max(0, Math.min(WORLD_H - h, ty - h / 2));
+
+    // Langit Gradasi
+    const sky = ctx.createLinearGradient(0, 0, 0, h);
+    sky.addColorStop(0, d.skyTop);
+    sky.addColorStop(1, d.skyBottom);
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.save();
+    ctx.translate(-Math.round(camX), -Math.round(camY));
+
+    // Lantai bertekstur
+    ctx.fillStyle = d.groundBase;
+    ctx.fillRect(0, 0, WORLD_W, WORLD_H);
+    ctx.fillStyle = d.groundTile;
+    for (let gx = 0; gx < WORLD_W; gx += 40) {
+      for (let gy = 0; gy < WORLD_H; gy += 40) {
+        if ((gx / 40 + gy / 40) % 2 === 0) ctx.fillRect(gx, gy, 40, 40);
+      }
+    }
+
+    // Bintang di tepi atas langit Skyport/Jakarta
+    stars.forEach(st => {
+      const a = 0.25 + Math.sin(time * 2 + st.phase) * 0.25;
+      ctx.fillStyle = `rgba(255,255,255,${a})`;
+      ctx.fillRect(st.x, st.y, 2, 2);
+    });
+
+    // Awan bergerak di Skyport Avalon
+    if (state.district === 'skyport_avalon') {
+      clouds.forEach(c => {
+        ctx.fillStyle = 'rgba(224, 242, 254, 0.14)';
+        ctx.fillRect(Math.round(c.x), Math.round(c.y), c.w, c.h);
+        ctx.fillRect(Math.round(c.x + 24), Math.round(c.y - 12), c.w - 48, 16);
+      });
+    }
+
+    // Trotoar & Jalan Raya Utama
+    ctx.fillStyle = d.sidewalk;
+    ctx.fillRect(0, 385, WORLD_W, 180);
+    ctx.fillRect(615, 0, 210, WORLD_H);
+    ctx.fillStyle = d.road;
+    ctx.fillRect(0, 408, WORLD_W, 134);
+    ctx.fillRect(638, 0, 164, WORLD_H);
+
+    // Garis Neon Jalan
+    ctx.fillStyle = d.roadLine;
+    for (let lx = 0; lx < WORLD_W; lx += 64) ctx.fillRect(lx, 473, 34, 4);
+    for (let ly = 0; ly < WORLD_H; ly += 64) ctx.fillRect(718, ly, 4, 34);
+
+    // Genangan air dengan pantulan neon di Neo-Jakarta
+    if (state.district === 'neo_jakarta') {
+      ctx.fillStyle = 'rgba(0, 245, 212, 0.12)';
+      ctx.fillRect(360, 420, 76, 20);
+      ctx.fillStyle = 'rgba(255, 42, 133, 0.12)';
+      ctx.fillRect(920, 498, 92, 22);
+    }
+
+    // Kolam koi & jembatan kayu di Old Lantern Town
+    if (state.district === 'old_lantern') {
+      ctx.fillStyle = '#0c2c40';
+      ctx.fillRect(600, 395, 240, 160);
+      // Riak air
+      ctx.strokeStyle = 'rgba(125, 211, 252, 0.3)';
+      ctx.beginPath(); ctx.arc(650, 420, 8 + Math.sin(time * 2) * 4, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(790, 520, 10 + Math.cos(time * 2) * 4, 0, Math.PI * 2); ctx.stroke();
+      // Jembatan kayu
+      ctx.fillStyle = '#6b4226';
+      ctx.fillRect(610, 430, 220, 90);
+      ctx.fillStyle = '#8b5a2b';
+      for (let bx = 618; bx < 824; bx += 18) ctx.fillRect(bx, 432, 3, 86);
+      // Gerbang / Lampion gantung
+      for (let lx = 180; lx < WORLD_W - 120; lx += 160) {
+        const sw = Math.sin(time * 2.2 + lx) * 2.5;
+        ctx.fillStyle = (lx % 320 === 0) ? '#ef4444' : '#fbbf24';
+        ctx.fillRect(Math.round(lx + sw), 372, 18, 22);
+        drawGlow(lx + 9 + sw, 383, 38, (lx % 320 === 0) ? '#ef4444' : '#fbbf24', 0.25);
+      }
+    } else {
+      // Air mancur hologram pusat
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath(); ctx.arc(720, 475, 50, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = d.accent;
+      ctx.lineWidth = 4;
+      ctx.stroke();
+      const pr = 10 + (Math.sin(time * 3) * 0.5 + 0.5) * 34;
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(720, 475, pr, 0, Math.PI * 2); ctx.stroke();
+      drawGlow(720, 475, 85, d.accent, 0.22);
+    }
+
+    // Lampu jalan dengan sorotan cahaya ke aspal
+    d.lamps.forEach(l => {
+      drawGlow(l.x, l.y + 8, 52, d.accent, 0.16);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(l.x - 2, l.y - 28, 4, 34);
+      ctx.fillStyle = d.accent;
+      ctx.fillRect(l.x - 5, l.y - 30, 10, 5);
+    });
+
+    // Portal Pindah Kota
+    d.portals.forEach(p => {
+      const r = 24 + Math.sin(time * 5) * 4;
+      drawGlow(p.x, p.y, 64, p.color, 0.32);
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, Math.PI * 2); ctx.stroke();
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r - 8, time * 2, time * 2 + Math.PI * 1.4); ctx.stroke();
+      ctx.font = 'bold 10px "Courier New", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = p.color;
+      ctx.fillText(p.label, p.x, p.y - 36);
+    });
+
+    // Gedung
+    d.buildings.forEach(b => drawBuilding(b, time));
+
+    // Properti (Vending machine & Bangku)
+    d.props.forEach(pr => {
+      if (pr.type === 'vending') {
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(pr.x - 12, pr.y - 22, 24, 32);
+        ctx.fillStyle = pr.color; ctx.fillRect(pr.x - 9, pr.y - 18, 18, 16);
+        drawGlow(pr.x, pr.y - 10, 26, pr.color, 0.25);
+      } else {
+        ctx.fillStyle = '#475569'; ctx.fillRect(pr.x - 20, pr.y - 6, 40, 10);
+        ctx.fillStyle = '#94a3b8'; ctx.fillRect(pr.x - 18, pr.y - 4, 36, 3);
+      }
+    });
+
+    // Pohon
+    d.trees.forEach(t => drawTree(t, time));
+
+    // Kiosk / Arcade interaktif
+    d.objects.forEach(o => {
+      ctx.fillStyle = o.type === 'arcade' ? '#ff2a85' : '#fbbf24';
+      ctx.fillRect(o.x - 14, o.y - 22, 28, 32);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(o.x - 10, o.y - 18, 20, 13);
+      ctx.fillStyle = '#00f5d4';
+      ctx.fillRect(o.x - 8, o.y - 16, 16, 9);
+      drawGlow(o.x, o.y - 10, 32, o.type === 'arcade' ? '#ff2a85' : '#fbbf24', 0.22);
+    });
+
+    // Karakter diurutkan berdasarkan Y
+    const list = [];
+    bots.forEach(b => { if (b.district === state.district) list.push({ ...b, frame: time * 4 }); });
+    remotePlayers.forEach(p => { if (p.district === state.district) list.push({ ...p, frame: p.moving ? time * 5 : 0 }); });
+    if (state.started) list.push({ ...state });
+    list.sort((a, b) => a.y - b.y);
+    list.forEach(p => drawAvatar(p.x, p.y, p.name, p.colorId, p.dir, p.frame, p.bubble, p.bubbleUntil, time));
+
+    // Partikel burst / jejak langkah
+    particles.forEach(pt => {
+      ctx.globalAlpha = pt.life / pt.maxLife;
+      ctx.fillStyle = pt.color;
+      ctx.fillRect(Math.round(pt.x), Math.round(pt.y), 3, 3);
+    });
+    ctx.globalAlpha = 1;
+
+    // Monorail Kaca di Neo-Jakarta
+    if (state.district === 'neo_jakarta') {
+      ctx.fillStyle = 'rgba(0, 245, 212, 0.25)';
+      ctx.fillRect(0, 232, WORLD_W, 6);
+      const mx = Math.round(state.monorailX);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(mx, 212, 230, 22);
+      ctx.fillStyle = '#00f5d4';
+      ctx.fillRect(mx + 10, 218, 210, 8);
+      drawGlow(mx + 115, 222, 70, '#00f5d4', 0.2);
+    }
+
+    // Drone Pengirim Paket dengan sorotan lampu
+    drones.forEach(dr => {
+      const dy = dr.y + Math.sin(dr.phase) * 10;
+      drawGlow(dr.x, dy, 20, dr.color, 0.28);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(Math.round(dr.x - 8), Math.round(dy - 4), 16, 7);
+      ctx.fillStyle = dr.color;
+      ctx.fillRect(Math.round(dr.x - 4), Math.round(dy - 2), 8, 3);
+    });
+
+    // Kelopak sakura / bara lampion melayang di Old Lantern Town
+    if (state.district === 'old_lantern') {
+      petals.forEach(p => {
+        ctx.fillStyle = Math.sin(p.phase) > 0 ? '#fecdd3' : '#fbbf24';
+        ctx.fillRect(Math.round(p.x), Math.round(p.y), 3, 3);
+      });
+    }
+
+    ctx.restore();
+
+    // Hujan neon layar penuh + cipratan di Neo-Jakarta
+    if (state.district === 'neo_jakarta') {
+      ctx.fillStyle = 'rgba(0, 245, 212, 0.32)';
+      rains.forEach(r => ctx.fillRect(r.x, r.y, 1.5, r.len));
+      ctx.fillStyle = 'rgba(224, 242, 254, 0.35)';
+      splashes.forEach(sp => ctx.fillRect(sp.x - 3, sp.y, 6, 2));
+    }
+
+    if (state.started) drawMinimap(d);
+  }
+
+  function drawMinimap(d) {
+    const mw = minimapCanvas.width, mh = minimapCanvas.height;
+    const sx = mw / WORLD_W, sy = mh / WORLD_H;
+    minimapCtx.fillStyle = '#060a14';
+    minimapCtx.fillRect(0, 0, mw, mh);
+    minimapCtx.fillStyle = '#1e293b';
+    d.buildings.forEach(b => minimapCtx.fillRect(b.x * sx, b.y * sy, b.w * sx, b.h * sy));
+    d.portals.forEach(p => { minimapCtx.fillStyle = p.color; minimapCtx.fillRect(p.x * sx - 2, p.y * sy - 2, 4, 4); });
+    minimapCtx.fillStyle = '#ff2a85';
+    remotePlayers.forEach(p => { if (p.district === state.district) minimapCtx.fillRect(p.x * sx - 1.5, p.y * sy - 1.5, 3, 3); });
+    minimapCtx.fillStyle = '#00f5d4';
+    minimapCtx.fillRect(state.x * sx - 2, state.y * sy - 2, 4, 4);
+  }
+
+  function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+  function loop() { update(); render(); requestAnimationFrame(loop); }
+
+  window.addEventListener('resize', resize);
+  window.addEventListener('beforeunload', () => {
+    broadcastPacket({ type: 'leave', id: state.id });
+    try { localStorage.removeItem(STORAGE_PREFIX + state.id); } catch (e) {}
+  });
+
+  resize();
+  initAmbient();
+  setupUI();
+  setInterval(pollStorage, 1500);
+  loop();
+})();
+</script>
+</body>
+</html>
